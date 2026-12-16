@@ -2,13 +2,13 @@
 
 给 Codex 一个主题，就能用内置的糯团团角色原图制作静态表情、循环动图和上传配图。每一步都等你看稿确认后再继续。
 
-**[下载完整技能包（ZIP）](https://github.com/cxt0665-cpu/ntt-sticker-pack/archive/refs/heads/main.zip)**　·　[安装到 Codex](#安装到-codex)　·　[开始制作](#开始制作)　·　[查看原始说明](./安装与使用.txt)
+**[下载完整技能包（ZIP）](https://github.com/tong0665/ntt-sticker-pack/archive/refs/heads/main.zip)**　·　[安装到 Codex](#安装到-codex)　·　[开始制作](#开始制作)　·　[查看原始说明](./安装与使用.txt)
 
 [![糯团团周末露营示例，依次确认静态 PNG、循环 GIF 和 5 张上传配图](./00-糯团团使用指南.png)](./00-糯团团使用指南.png)
 
 ## 安装到 Codex
 
-1. [下载 ZIP](https://github.com/cxt0665-cpu/ntt-sticker-pack/archive/refs/heads/main.zip) 并解压。在 Codex 中打开解压后的 `ntt-sticker-pack-main` 文件夹，确认能同时看到 `install.py`、`files.json` 和 `ntt-sticker-pack/`。
+1. [下载 ZIP](https://github.com/tong0665/ntt-sticker-pack/archive/refs/heads/main.zip) 并解压。在 Codex 中打开解压后的 `ntt-sticker-pack-main` 文件夹，确认能同时看到 `install.py`、`files.json` 和 `ntt-sticker-pack/`。
 2. 把下面这句话发给 Codex。
 
    ```text
