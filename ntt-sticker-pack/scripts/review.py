@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Project-local review log. Only record a user's actual decision after showing the files."""
+import argparse
+import hashlib
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+import sys
+import tempfile
+import unicodedata
+
+STAGES = ("static", "gif", "promo")
+LABELS = ("静态 PNG", "循环 GIF", "5 张配图")
+STATE = "NTT-review.json"
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def digest(root, name):
+    folder = (root / name).resolve()
+    require(root in folder.parents and folder.is_dir(), "请使用项目内独立的版本子目录。")
+    files = []
+    for p in folder.rglob("*"):
+        rel = p.relative_to(folder)
+        if any(part.startswith(".") or part == "__MACOSX" for part in rel.parts) or p.name in ("Thumbs.db", "desktop.ini"):
+            continue
+        require(not p.is_symlink(), "请移除版本目录中的符号链接。")
+        if p.is_file():
+            sha = hashlib.sha256()
+            with p.open("rb") as f:
+                for block in iter(lambda: f.read(1024 * 1024), b""):
+                    sha.update(block)
+            files.append((unicodedata.normalize("NFC", rel.as_posix()), sha.hexdigest()))
+    require(files, "待审目录为空。")
+    return hashlib.sha256(json.dumps(sorted(files)).encode()).hexdigest()
+
+
+def current(data):
+    return next((i for i, row in enumerate(data["steps"]) if row["state"] != "approved"), 3)
+
+
+def verify(root, data, end=3):
+    for i, row in enumerate(data["steps"][:end]):
+        if row["state"] != "draft":
+            msg = f'{LABELS[i]} v{row["version"]} 的送审文件有变动，请核对或用 revise {STAGES[i]} 重新送审。'
+            try:
+                actual = digest(root, row["dir"])
+            except (OSError, ValueError) as e:
+                raise ValueError(msg) from e
+            require(actual == row["sha256"], msg)
+
+
+def display(data):
+    print(f'{data["title"]} · {data["count"]} 枚')
+    for label, row in zip(LABELS, data["steps"]):
+        tag = {"draft": "未送审", "pending": "待用户审核", "approved": "用户已通过"}[row["state"]]
+        print(f'{label} v{row["version"]}  {tag}  {row.get("dir","")}')
+    i = current(data)
+    if i == 3:
+        print("三步均已确认，已完结。")
+    elif data["steps"][i]["state"] == "pending":
+        print(f"停止制作，等待用户审核 {LABELS[i]}。")
+    else:
+        print(f"当前只可制作 {LABELS[i]}。")
+        history = [e for e in reversed(data["history"]) if e.get("stage") == STAGES[i]]
+        if history and history[0]["action"] == "revise":
+            print("本次返修要求", history[0]["note"])
+        previous = next((e["folder"] for e in history if e["action"] == "submit"), None)
+        if previous:
+            print("上次送审目录", previous)
+
+
+def parser():
+    p = argparse.ArgumentParser(description="糯团团逐版审核记录。项目目录后接子命令。")
+    p.add_argument("project", type=Path)
+    cmd = p.add_subparsers(dest="cmd", required=True)
+    init = cmd.add_parser("init")
+    init.add_argument("title")
+    init.add_argument("--count", type=int, default=18)
+    cmd.add_parser("status")
+    for k in ("submit", "approve", "revise"):
+        q = cmd.add_parser(k)
+        q.add_argument("stage", choices=STAGES)
+        if k == "submit":
+            q.add_argument("folder", help="相对项目根目录的本次版本目录")
+        elif k == "approve":
+            q.add_argument("version", type=int, help="本次送审版号，如 2")
+            q.add_argument("--reply", required=True, help="用户明确确认该版的原话")
+        else:
+            q.add_argument("--note", required=True, help="返修说明")
+    return p
+
+
+def run(a):
+    root = a.project.resolve()
+    state = root / STATE
+    if a.cmd == "init":
+        require(a.count > 0 and a.title.strip(), "请输入系列名和正数数量。")
+        root.mkdir(parents=True, exist_ok=True)
+        require(not state.exists(), "项目已有审核记录，请先查 status。")
+        data = dict(title=a.title, count=a.count, steps=[dict(state="draft", version=1) for _ in STAGES], history=[])
+    else:
+        data = json.loads(state.read_text(encoding="utf-8"))
+        if a.cmd == "status":
+            verify(root, data)
+            display(data)
+            return
+        i = STAGES.index(a.stage)
+        row = data["steps"][i]
+        require(i <= current(data), "上一阶段尚未通过审核，不能跳步。")
+        verify(root, data, i if a.cmd == "revise" else 3)
+        if a.cmd == "revise":
+            require(a.note.strip() and row["state"] != "draft", "请注明返修原因。未送审的草稿可直接修改。")
+            for j in range(i, 3):
+                old = data["steps"][j]
+                data["steps"][j] = dict(state="draft", version=old["version"] + int(old["state"] != "draft"))
+        elif a.cmd == "submit":
+            require(row["state"] == "draft", "该阶段已送审或确认。变更请走 revise。")
+            folder = (root / a.folder).resolve()
+            mark = digest(root, a.folder)
+            wanted = (".png", ".gif", ".png")[i]
+            require(any(f.is_file() and f.suffix.lower() == wanted for f in folder.rglob("*")),
+                    f"送审目录内没有 {wanted} 成品。")
+            rel = folder.relative_to(root)
+            for event in data["history"]:
+                if event["action"] == "submit":
+                    past = Path(event["folder"])
+                    require(rel != past and past not in rel.parents and rel not in past.parents, "请使用独立的新版本目录，保留旧稿。")
+            row.update(state="pending", dir=rel.as_posix(), sha256=mark)
+        elif a.cmd == "approve":
+            require(row["state"] == "pending" and row["version"] == a.version, "只能确认当前待审版，请先查 status。")
+            require(a.reply.strip(), "须有用户本次明确确认的原话。")
+            row.update(state="approved")
+    event = dict(time=datetime.now(timezone.utc).isoformat(timespec="seconds"), action=a.cmd)
+    if a.cmd != "init":
+        event.update(stage=a.stage, version=row["version"])
+        if a.cmd == "submit":
+            event.update(folder=row["dir"], sha256=row["sha256"])
+        if a.cmd == "approve":
+            event.update(reply=a.reply.strip())
+        if a.cmd == "revise":
+            event.update(note=a.note.strip())
+    data["history"].append(event)
+    with tempfile.NamedTemporaryFile(dir=root, mode="w", encoding="utf-8", delete=False) as tmp:
+        json.dump(data, tmp, ensure_ascii=False, indent=2)
+        tmp.write("\n")
+    os.replace(tmp.name, state)
+    display(data)
+
+
+if __name__ == "__main__":
+    try:
+        run(parser().parse_args())
+    except (ValueError, OSError, KeyError, IndexError, TypeError) as e:
+        sys.exit(f"审核记录未更新。{e}")
