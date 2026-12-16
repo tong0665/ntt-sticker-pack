@@ -1,0 +1,28 @@
+NTT sticker pack  ·  糯团团表情包
+──────────────────────
+
+先看同目录的「00-糯团团使用指南.png」。安装后也可以在 Codex 里说「$ntt-sticker-pack 给我看使用图解」。
+
+开新系列
+在 Codex 输入下面这句话，换掉主题即可。角色原图已内置。
+
+$ntt-sticker-pack 做一套糯团团的周末露营表情包
+
+分三次看稿
+① 静态 PNG　默认两张九宫格，共 18 枚。满意就说「静态通过，开始做动图」。
+② 循环 GIF　默认 240×240 透明底、3 像素白边。满意就说「动图通过，做 5 张配图」。
+③ 上传配图　横幅、赞赏引导、赞赏致谢、封面和聊天图。满意就说「配图通过，定稿」。
+
+想改就直接说「第二页第 5 格改成明天再说，其他不动」。改后会再送审。
+每次只确认眼前这一版。你没通过，就不会往下做。定稿后由你上传。
+
+换电脑安装
+解压 ZIP，在 Codex 打开解压后的文件夹，告诉它「请用这里的 install.py 安装 NTT sticker pack」。
+也可在这个文件夹里运行 python3 install.py（Windows 用 py -3 install.py）。
+若电脑上已有未经修改的 v1.0，可用 python3 install.py --upgrade 更新（Windows 用 py -3 install.py --upgrade）。
+没有 Python 时，把整个 ntt-sticker-pack 文件夹复制到用户主目录的 .codex/skills/ 下。
+若设置了 CODEX_HOME，请放在该目录的 skills/ 下。重启 Codex，开新对话使用。
+
+安装包内含角色图和技能，无需另装 sticker-pack。绘图需要 Codex 的图像生成功能。
+随包审核和导出工具使用 Python 3.9+，质检用 Pillow 10+，动图编码用 FFmpeg。
+若要在新电脑继续旧系列，请一起复制该系列的整个项目文件夹，保留 NTT-review.json。

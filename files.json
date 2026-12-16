@@ -1,0 +1,22 @@
+{
+  "SKILL.md": "b0a26fa9e7b053b7c4abf58813a3cffbb2fd49817fdfae122d00334a448b6e51",
+  "agents/openai.yaml": "41e7df4d9a2165a84b8e5f8f5b11e145140ad199d2e9c44c484cc09810226614",
+  "assets/examples/cake.png": "5590ff6b0ca861448903295d91d8161fc6fd27433744d57401ab49e2923bdde2",
+  "assets/examples/clock.png": "81c35c3dee42b2956ce7396f3125e08a5024227a26caa7258c94c2ffed63ffc6",
+  "assets/examples/sign.png": "dd34a27bc1b7cf0efdc4c3583e6206eeef2ee1836c5c0e6e0a6d96ed9f729b75",
+  "assets/examples/wilt.png": "3226cdf00a42a01a2fe16474752ea5d23811fd9788760a490af9935caa369c83",
+  "assets/motion/duck.png": "b40898f47ab3fc79fa0bbfbcfdcdec99effdafcee59388ae8dd0b1eb417b719c",
+  "assets/motion/pop.png": "249b2944274aebc48cc0fa7bdc5002f6fbf77414995946d37dfb7bfb24103eca",
+  "assets/motion/sign.gif": "69961a5e3e9facc4402bea7e3517d46a85b1815ba60dc7b249eec60eb74e871d",
+  "assets/motion/start.png": "af52ece04237d29aa327a69a491f2464324b070f09be9188da48a0f1e889c573",
+  "assets/nuotuantuan-original.png": "bb9192a76e819bdea46da14a0f3d217e7032511e3789b730fba0bc184cf61174",
+  "assets/quick-start.png": "5a2c111f35f7b2f68cda5e8d0ecc4756de45339e9f69b9ecf56b4b76ee23026e",
+  "references/character.md": "67a0e306f5413d8de39098e2235a586bf4669128875258068c1714106414fcef",
+  "references/motion.md": "74c59cc852957c40ace3d6497ae0660d81eef0e36b33f592635dfc2c79a2b143",
+  "references/promo.md": "6f475821825bb7e3b16012192134990905dae4454d5905ab6b3c4c47313649e4",
+  "references/review.md": "0ff835a10f0e2c2d179409b7c26093af35798401d118d5310add73ce28463b83",
+  "references/static.md": "e03fa2bf9cb6f0686801a2754719eaaa02e7afc8278d68a14ef693e4868cdfb0",
+  "scripts/check_media.py": "a189d4ca2faff2bfd5136f02fcf93b684d27a6bb84b9021b37935b1e09a305da",
+  "scripts/encode_gif.py": "194823602f5fbab195042f5bc6208e48004b945e25ef4015b97661d27de6ab5f",
+  "scripts/review.py": "2af1006bf4eb743561ff016e6b747ea89a2f785c94d8093c6e0c76913d3e56dd"
+}
