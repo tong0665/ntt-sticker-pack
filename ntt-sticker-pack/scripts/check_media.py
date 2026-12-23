@@ -6,7 +6,9 @@ import re
 from pathlib import Path
 
 try:
-    from PIL import Image, ImageSequence
+    from PIL import Image, ImageSequence, ImageChops, ImageStat
+    from prepare import border_pixels
+    from statistics import median
 except ImportError:
     raise SystemExit('请先在当前 Python 环境安装 Pillow 10 或更高版本。')
 
@@ -51,13 +53,23 @@ def inspect(path, mode):
         if mode != 'gif' and im.n_frames != 1:
             raise ValueError('应为单帧静态图')
 
-        frames, times = [], []
+        frames, times, thumbs = [], [], []
+        borders = []
         touches = False
         for i, frame in enumerate(ImageSequence.Iterator(im), 1):
             frame.load()
             if mode == 'promo':
-                if not frame.convert('RGBA').getbbox():
+                rgba = frame.convert('RGBA')
+                if not rgba.getbbox():
                     raise ValueError('画面全透明')
+                if dims == (50,50):
+                    a = rgba.getchannel('A')
+                    area = a.point(lambda x:255 if x>=128 else 0)
+                    if a.getextrema()[0] != 0 or area.histogram()[255] < 250:
+                        raise ValueError('聊天图须有真实透明底和清楚的大主体')
+                    x,y,r,b = area.getbbox()
+                    if min(x,y,50-r,50-b)<1:
+                        raise ValueError('聊天图主体触边')
                 return key, info, warnings, None
             rgba = frame.convert('RGBA')
             alpha = rgba.getchannel('A')
@@ -69,14 +81,35 @@ def inspect(path, mode):
             touches |= max(a[:240] + a[-240:] + a[::240] + a[239::240]) >= 16
             # 预乘 Alpha 后再比较，忽略完全透明区域里的隐藏 RGB。
             frames.append(hashlib.sha256(rgba.convert('RGBa').tobytes()).digest())
+            if mode=='gif':
+                thumbs.append(rgba.convert('RGBa').resize((48,48)))
+            if i == 1 or i % 5 == 0:
+                borders.append(border_pixels(rgba))
             times.append(frame.info.get('duration', 0))
+        if any(v[0]<.82 or v[1]<.68 or v[2]<.21 or v[3]>.65 for v in borders):
+            warnings.append('抽检白边覆盖偏离约 3 px，请看深色底')
         if touches:
             warnings.append('外缘触边，请检查裁切')
         if mode == 'gif':
             if len(set(frames)) < 2:
                 raise ValueError('需要至少两帧不同的可见画面')
+            if len(set(frames)) < 3:
+                raise ValueError('只有两个不同画面，缺少真实中间动作')
+            if min(times) <= 0:
+                raise ValueError('存在无时长帧')
+            diffs=[sum(ImageStat.Stat(ImageChops.difference(x,y)).mean)/4
+                   for x,y in zip(thumbs,thumbs[1:]+thumbs[:1])]
+            typical=median([v for v in diffs if v>.1] or [0])
+            if diffs[-1] > max(4,typical*3):
+                warnings.append('首尾跳变偏大')
+            if max(diffs) > max(5,typical*4):
+                warnings.append(f'第 {diffs.index(max(diffs))+1} 帧后跳变偏大')
+            if len(set(frames)) < len(frames)*.45 or max(diffs)<.45:
+                warnings.append('重复帧较多或可见动作过小')
+            if frames[0]==frames[-1]:
+                warnings.append('首尾帧重复，复核循环停顿')
             info += f'  {len(frames)} 帧  {sum(times)/1000:.2f} s  无限循环'
-            if min(times) < 20 or max(times) > 200 or not 800 <= sum(times) <= 4000:
+            if min(times) < 30 or max(times) > 150 or not 1800 <= sum(times) <= 2200 or not 17 <= len(times)*1000/sum(times) <= 23:
                 warnings.append('请复核帧间隔、总时长与流畅度')
         return key, info, warnings, hashlib.sha256(b''.join(frames)).digest()
 

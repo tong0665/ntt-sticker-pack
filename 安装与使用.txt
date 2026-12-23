@@ -1,4 +1,4 @@
-NTT sticker pack  ·  糯团团表情包
+NTT sticker pack 2.0.1  ·  糯团团表情包
 ──────────────────────
 
 先看同目录的「00-糯团团使用指南.png」。安装后也可以在 Codex 里说「$ntt-sticker-pack 给我看使用图解」。
@@ -11,18 +11,28 @@ $ntt-sticker-pack 做一套糯团团的周末露营表情包
 分三次看稿
 ① 静态 PNG　默认两张九宫格，共 18 枚。满意就说「静态通过，开始做动图」。
 ② 循环 GIF　默认 240×240 透明底、3 像素白边。满意就说「动图通过，做 5 张配图」。
-③ 上传配图　横幅、赞赏引导、赞赏致谢、封面和聊天图。满意就说「配图通过，定稿」。
+③ 上传配图　横幅、赞赏引导、赞赏致谢、封面和带系列专属轮廓、色块的聊天图。满意就说「配图通过，定稿」。
 
 想改就直接说「第二页第 5 格改成明天再说，其他不动」。改后会再送审。
 每次只确认眼前这一版。你没通过，就不会往下做。定稿后由你上传。
 
+第三步确认后会得到「定稿表情」文件夹，里面只有 GIF（默认 18 张）和配图（5 张）。
+网页预览、单步 ZIP 和质检记录放在外面。网页可离线打开，没有自动发布。
+同一工作目录的各套项目可自动比对台词和聊天图。要续作时带上整个项目。
+若只想改聊天图，说「只改第 5 张聊天图，其他四张不动」即可。
+
 换电脑安装
+
+请从 https://github.com/tong0665/ntt-sticker-pack 下载 README 顶部的最新安装包，解压到临时目录，运行解压目录的 install.py --upgrade，安装或更新 $ntt-sticker-pack。保留旧版备份和本地自定义内容，不动现有表情项目。按 files.json 核验已安装文件，检查 Python、Pillow 和 FFmpeg，并告诉我实际安装的版本和路径。
+
 解压 ZIP，在 Codex 打开解压后的文件夹，告诉它「请用这里的 install.py 安装 NTT sticker pack」。
 也可在这个文件夹里运行 python3 install.py（Windows 用 py -3 install.py）。
-若电脑上已有未经修改的 v1.0，可用 python3 install.py --upgrade 更新（Windows 用 py -3 install.py --upgrade）。
+若电脑上已有未经修改的 v1.0、v1.1 或 v2.0.0，可用 python3 install.py --upgrade 更新（Windows 用 py -3 install.py --upgrade）。
 没有 Python 时，把整个 ntt-sticker-pack 文件夹复制到用户主目录的 .codex/skills/ 下。
 若设置了 CODEX_HOME，请放在该目录的 skills/ 下。重启 Codex，开新对话使用。
 
 安装包内含角色图和技能，无需另装 sticker-pack。绘图需要 Codex 的图像生成功能。
-随包审核和导出工具使用 Python 3.9+，质检用 Pillow 10+，动图编码用 FFmpeg。
+随包工具使用 Python 3.9+ 和 Pillow 10+，动图编码用 FFmpeg。文字比对优先用 macOS Vision 和 clang，其他系统可用装有简体中文识别包的 Tesseract。无法识别时逐字看图。
 若要在新电脑继续旧系列，请一起复制该系列的整个项目文件夹，保留 NTT-review.json。
+
+升级前会校验旧版和安装清单，并在 Codex 的 skill-backups 下保留旧版。若本机曾自行修改技能，安装器会停止以免覆盖。

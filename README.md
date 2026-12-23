@@ -1,48 +1,40 @@
-# 糯团团表情包 · NTT sticker pack
+# 糯团团表情包 · NTT sticker pack 2.0.1
 
-给 Codex 一个主题，就能用内置的糯团团角色原图制作静态表情、循环动图和上传配图。每一步都等你看稿确认后再继续。
+给 Codex 一个主题，沿用糯团团原始形象，依次制作静态表情、循环动图和上传配图。每一步等你看稿确认后再继续。三步通过后，直接打开 **定稿表情** 文件夹即可取用。
 
-**[下载完整技能包（ZIP）](https://github.com/tong0665/ntt-sticker-pack/archive/refs/heads/main.zip)**　·　[安装到 Codex](#安装到-codex)　·　[开始制作](#开始制作)　·　[查看原始说明](./安装与使用.txt)
+**[下载 v2.0.1 安装包](https://github.com/tong0665/ntt-sticker-pack/raw/refs/heads/main/downloads/NTT-sticker-pack-v2.0.1.zip)**　·　[安装到 Codex](#安装到-codex)　·　[开始制作](#开始制作)　·　[安装与使用说明](./安装与使用.txt)
 
-[![糯团团周末露营示例，依次确认静态 PNG、循环 GIF 和 5 张上传配图](./00-糯团团使用指南.png)](./00-糯团团使用指南.png)
+[![糯团团 2.0 三步审核和定稿目录](./00-糯团团使用指南.png)](./00-糯团团使用指南.png)
 
 ## 安装到 Codex
 
-1. [下载 ZIP](https://github.com/tong0665/ntt-sticker-pack/archive/refs/heads/main.zip) 并解压。在 Codex 中打开解压后的 `ntt-sticker-pack-main` 文件夹，确认能同时看到 `install.py`、`files.json` 和 `ntt-sticker-pack/`。
-2. 把下面这句话发给 Codex。
+在要安装或更新的那台电脑上，打开 Codex，把这段话直接发给它。首次安装和从原版 v1.0、v1.1、v2.0.0 升级都可以用。
 
-   ```text
-   请用这里的 install.py 安装 NTT sticker pack，并检查制作表情包所需的环境依赖。
-   ```
+```text
+请从 https://github.com/tong0665/ntt-sticker-pack 下载 README 顶部的最新安装包，解压到临时目录，运行解压目录的 install.py --upgrade，安装或更新 $ntt-sticker-pack。保留旧版备份和本地自定义内容，不动现有表情项目。按 files.json 核验已安装文件，检查 Python、Pillow 和 FFmpeg，并告诉我实际安装的版本和路径。
+```
 
-3. 安装完成后，**重启 Codex，打开新对话**。
-
-### 运行环境
-
-技能包已包含角色原图和制作工具，无需另装 `sticker-pack`。
-
-- **绘图**需要 Codex 的图像生成功能。
-- **安装脚本、审核和导出工具**需要 Python 3.9 或更高版本。
-- **图片质检**还需要 Pillow 10 或更高版本。
-- **GIF 编码**需要安装 FFmpeg，并确保能在命令行运行 `ffmpeg`。
+完成后重启 Codex，打开新对话，继续使用 `$ntt-sticker-pack`。当前版本为 **2.0.1**。每台电脑各自安装一次，GitHub 上的更新不会自动改动本机文件。
 
 <details>
-<summary>命令行安装、从 v1.0 升级或手动复制</summary>
+<summary>手动安装、备份与依赖</summary>
 
-在解压后包含 `install.py` 的文件夹中，按系统选择一条命令。只有已安装且未经修改的 v1.0 才需要使用 `--upgrade`。
+[下载安装包](https://github.com/tong0665/ntt-sticker-pack/raw/refs/heads/main/downloads/NTT-sticker-pack-v2.0.1.zip) 并解压。打开包含 `install.py`、`files.json`、`files-v1.1.json`、`files-v2.0.json` 和 `ntt-sticker-pack/` 的仓库根目录，按系统运行一条命令。
 
-| 系统 | 首次安装 | 从 v1.0 升级到 v1.1 |
-| --- | --- | --- |
-| Windows | `py -3 install.py` | `py -3 install.py --upgrade` |
-| macOS / Linux | `python3 install.py` | `python3 install.py --upgrade` |
+| 系统 | 首次安装或更新 |
+| --- | --- |
+| Windows | `py -3 install.py --upgrade` |
+| macOS / Linux | `python3 install.py --upgrade` |
 
-没有 Python 时，可以将内含 `SKILL.md` 的整个 `ntt-sticker-pack` 子文件夹复制到用户主目录下的 `.codex/skills/`。如果设置了 `CODEX_HOME`，请复制到该目录下的 `skills/`。手动复制后也要重启 Codex。使用审核、质检和导出工具前，仍需装好对应的依赖。
+安装位置默认为用户主目录下的 `.codex/skills/ntt-sticker-pack/`。设置过 `CODEX_HOME` 时使用该目录下的 `skills/`。升级会先校验源文件和旧版，在同一 Codex 主目录下的 `skill-backups/` 保留旧版。重复安装同一版本会跳过复制。若受管理的旧文件有自定义改动，安装器会停止并保留原件，请先核对差异。
+
+- 安装和审核需要 Python 3.9 或以上。图片处理、打包和质检需要 Pillow 10 或以上。
+- 绘图使用 Codex 的图像生成功能，GIF 编码使用命令行可用的 FFmpeg。
+- 中文识别可用 macOS Vision 和 clang，或装有简体中文语言包的 Tesseract。缺少 OCR 时会标明待看图的项目，需要逐字复核。
 
 </details>
 
 ## 开始制作
-
-在新对话中输入下面这句话，把“周末露营”换成你的主题即可。
 
 ```text
 $ntt-sticker-pack 做一套糯团团的周末露营表情包
@@ -50,14 +42,31 @@ $ntt-sticker-pack 做一套糯团团的周末露营表情包
 
 | 阶段 | 默认交付内容 | 满意后可以这样回复 |
 | --- | --- | --- |
-| ① 静态 PNG | 两张九宫格，共 18 枚表情 | 静态通过，开始做动图 |
+| ① 静态 PNG | 两张九宫格，共 18 枚，附编号和台词 | 静态通过，开始做动图 |
 | ② 循环 GIF | 240 × 240 像素，透明底，3 像素白边，无限循环 | 动图通过，做 5 张配图 |
 | ③ 上传配图 | 横幅、赞赏引导、赞赏致谢、封面和聊天图 | 配图通过，定稿 |
 
-**只改一格**时，可以直接说「第二页第 5 格改成‘明天再说’，其他不动」。修改后会重新送审。每次确认只对当前版本生效，整套定稿后由你自行上传。
+每步都有可离线打开的网页预览和单图 ZIP。需要返修可说「第二页第 5 格改成‘明天再说’，其他不动」或「只改第 5 张聊天图」。新版本会重新送审。最终由你自行上传。
 
-**想再看图解**时，在 Codex 中输入 `$ntt-sticker-pack 给我看使用图解`。
+```text
+定稿表情/
+├── GIF/    18 张单枚 GIF 动图
+└── 配图/    5 张上传配图
+```
+
+默认制作 18 枚，明确指定其他数量时按本期数量交付。预览、质检、提示词和压缩包留在定稿文件夹外。
+
+## v2.0 有哪些变化
+
+- [三视图和表情动作板](./ntt-sticker-pack/assets/model-sheet.png) 辅助统一角色形象。[聊天文案](./ntt-sticker-pack/references/copy.md) 按场景选句并比对历史台词。
+- [静态图工具](./ntt-sticker-pack/references/static.md) 可辅助切图、纯色去底和补白边，OCR 提示疑似错字。[12 种动作节奏](./ntt-sticker-pack/references/actions.md) 配合循环、跳帧和边缘检查。
+- [局部返修与交付](./ntt-sticker-pack/references/review.md) 锁定未改动的单图。送审前核对编号、数量、文件规格、重复画面和 ZIP 内容。
+- [聊天图设计](./ntt-sticker-pack/references/promo.md) 用轮廓、主题色和动作区分系列。把本期和历史头像混排，在 50 像素深浅底和 32 像素下看能否认出本期。
+
+[![六种聊天图辨识设计示例](./ntt-sticker-pack/assets/chat-examples.png)](./ntt-sticker-pack/assets/chat-examples.png)
 
 ## 换电脑继续旧系列
 
-在新电脑上安装技能后，还要把旧电脑上该系列的**整个项目文件夹**复制过去，保留其中的 `NTT-review.json` 和各版稿件。在 Codex 中打开这个项目文件夹，就能接着上次的审核进度继续制作。
+技能安装只包含通用工具和参考素材。要继续制作，请另行复制相关系列的整个项目目录，保留 `NTT-review.json` 和各版稿件。要跨系列比对台词和聊天图，请把这些项目放在同一个父目录下。
+
+[三视图和聊天图绘制说明](./v2参考图提示词.md) · [使用指南绘制说明](./使用图解绘制提示词.md)

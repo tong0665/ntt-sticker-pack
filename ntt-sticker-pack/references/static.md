@@ -20,3 +20,18 @@
 ```sh
 ffmpeg -n -i "sheet.png" -vf "format=rgba,crop=iw/3:ih/3:0:0,scale=240:240:flags=lanczos,setsar=1,format=rgba" -frames:v 1 -update 1 "01-R1C1.png"
 ```
+
+## 批量导出与复核
+
+优先使用下列工具。输入、输出用绝对路径，输出必须是新目录。每页输出按文件名并入工作稿的「成品」，母图、编号预览和实际提示词放「资料」。单独返修保留页码和格号。
+
+```sh
+python3 -B scripts/prepare.py grid "<透明母图>" "<新目录>" --page 1 --count 9
+python3 -B scripts/prepare.py single "<单图>" "<新目录>" --page 2 --slot 5
+```
+
+- 自动找三等分附近的透明通道，余格须空。缺沟、触边、空格或跨格报警就核图修稿。逐枚紧裁、等比居中，240×240 上估算已有边宽并补到约 3 px。已有完整白边用 `--border 0`，无白边用 `--border 3`。检查字腔、耳朵和分离装饰。
+- 不透明纯底且轮廓闭合时加 `--matte 18`，只去边界连通的近色区。导出后看白色身体是否穿孔、描边是否残留底色。复杂底、假棋盘或背景与身体粘连应重新抠图或重画。
+- deliver.py 用 macOS Vision 或带 chi_sim 的 Tesseract 识别单图台词。逐条查看质检中的识别差异，手写、拟声、无字和标点必须目检。OCR 缺失或失败时报告会列出待看图项。人工确认后方能送审，不能用 OCR 结果改写原文。
+
+只重试识字时执行 `python3 -B scripts/quality.py "<静态成品目录>" "<台词.txt>"`，无需重跑审核或重新出图。macOS 若沙盒阻止 Vision 创建图像缓冲区，可按当前环境的权限流程仅对识字命令重试；无法使用时保留待看图提醒并逐字核实。

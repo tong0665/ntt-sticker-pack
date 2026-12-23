@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install NTT sticker pack offline. Opt in to upgrade an unmodified v1.0."""
+"""Install NTT sticker pack offline. Upgrade v1.0, v1.1 or v2.0.0 to v2.0.1 with a backup."""
 from pathlib import Path, PurePosixPath
 import argparse
 import hashlib
@@ -34,43 +34,57 @@ def verify(folder, manifest):
 
 
 def upgrade(target, manifest):
-    # Removing the guide and restoring the old entry point must exactly recreate v1.0.
-    old = manifest.copy()
-    old.pop(GUIDE)
-    old["SKILL.md"] = V1_SKILL
-    if hashlib.sha256(json.dumps(old, sort_keys=True).encode()).hexdigest() != V1_MANIFEST:
-        raise ValueError("仅支持从 v1.0 升级图解和使用说明。")
-    verify(target, old)
-    guide = target / GUIDE
-    if guide.is_symlink() or guide.exists():
-        raise ValueError(f"图解路径已被占用，已保留原文件 {guide}")
-    with tempfile.TemporaryDirectory(dir=target, prefix=".ntt-update-") as stage:
-        staged = Path(stage)
-        (staged / "assets").mkdir()
-        for rel in ("SKILL.md", GUIDE):
-            shutil.copyfile(SOURCE / rel, staged / rel)
-        verify(staged, {p: manifest[p] for p in ("SKILL.md", GUIDE)})
-        verify(target, old)
-        # Exclusive create protects a guide independently added by the user.
-        with guide.open("xb") as out:
-            out.write((staged / GUIDE).read_bytes())
+    if (target / "scripts" / "deliver.py").is_file():
+        old = json.loads((HERE / "files-v2.0.json").read_text(encoding="utf-8"))
+        want = "ab51efae2e5dc320a1a56f14eb733b3f94da179286273c2363a5744f66391b1e"
+    else:
+        old = json.loads((HERE / "files-v1.1.json").read_text(encoding="utf-8"))
+        want = "88820ae5ef5bb4d402ec1e3830476cd9df49c9e3d4413c16831778f6b4955c86"
+        if not (target / GUIDE).exists():
+            old.pop(GUIDE)
+            old["SKILL.md"] = V1_SKILL
+            want = V1_MANIFEST
+    if hashlib.sha256(json.dumps(old, sort_keys=True).encode()).hexdigest() != want:
+        raise ValueError("旧版本清单不匹配")
+    verify(target,old)
+    if any(p.is_symlink() for p in target.rglob("*")):
+        raise ValueError("已保留包含符号链接的旧目录。")
+    for name in manifest.keys() - old.keys():
+        if (target / name).exists():
+            raise ValueError("新文件路径已被占用，保留旧版。"+name)
+    backups = target.parent.parent / "skill-backups"
+    if backups.is_symlink():
+        raise ValueError("备份目录不能是符号链接。")
+    backups.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target.parent, prefix=".ntt-update-") as tmp:
+        staged = Path(tmp) / NAME
+        shutil.copytree(target, staged)
+        for name in manifest:
+            dest = staged / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(SOURCE / name, dest)
+        verify(staged,manifest)
+        verify(target,old)
+        backup = Path(tempfile.mkdtemp(dir=backups,prefix="ntt-before-v2.0.1-")) / NAME
+        target.rename(backup)
         try:
-            verify(target, {"SKILL.md": V1_SKILL, GUIDE: manifest[GUIDE]})
-            os.replace(staged / "SKILL.md", target / "SKILL.md")
-        except (ValueError, OSError):
-            if not guide.is_symlink() and guide.read_bytes() == (staged / GUIDE).read_bytes():
-                guide.unlink()
+            staged.rename(target)
+            verify(target,manifest)
+        except (OSError,ValueError):
+            if target.exists() and not staged.exists():
+                target.rename(staged)
+            backup.rename(target)
             raise
-    verify(target, manifest)
-    print("已将 NTT sticker pack 从 v1.0 升级到 v1.1。", target)
+    print("已升级至 NTT sticker pack v2.0.1。",target)
+    print("旧版保留于",backup)
 
 
 def main():
     parser = argparse.ArgumentParser(allow_abbrev=False)
-    parser.add_argument("--upgrade", action="store_true", help="仅升级未修改的 v1.0 版本")
+    parser.add_argument("--upgrade", action="store_true", help="仅升级未修改的 v1.0、v1.1 或 v2.0.0 版本")
     args = parser.parse_args()
     manifest = json.loads((HERE / "files.json").read_text(encoding="utf-8"))
-    if not {"SKILL.md", GUIDE, "assets/nuotuantuan-original.png", "agents/openai.yaml"} <= manifest.keys():
+    if not {"SKILL.md", GUIDE, "assets/nuotuantuan-original.png", "agents/openai.yaml", "scripts/deliver.py", "scripts/review.py", "assets/chat-examples.png"} <= manifest.keys():
         raise ValueError("安装清单缺少必需文件。")
     verify(SOURCE, manifest)
     root = Path(os.getenv("CODEX_HOME") or (Path.home() / ".codex")).expanduser().resolve() / "skills"
@@ -81,7 +95,7 @@ def main():
         except ValueError as exc:
             if args.upgrade:
                 return upgrade(target, manifest)
-            raise ValueError(f"已保留现有技能 {target}。若要升级未修改的 v1.0，请加 --upgrade。") from exc
+            raise ValueError(f"已保留现有技能 {target}。若要升级未修改的 v1.0、v1.1 或 v2.0.0，请加 --upgrade。") from exc
         print("相同版本已安装，无需重复复制。", target)
         return
     root.mkdir(parents=True, exist_ok=True)

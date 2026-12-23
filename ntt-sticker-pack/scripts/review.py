@@ -7,6 +7,7 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 import sys
+sys.dont_write_bytecode = True
 import tempfile
 import unicodedata
 
@@ -66,6 +67,8 @@ def display(data):
         print(f"停止制作，等待用户审核 {LABELS[i]}。")
     else:
         print(f"当前只可制作 {LABELS[i]}。")
+        if data["steps"][i].get("only"):
+            print("只改以下序号",data["steps"][i]["only"])
         history = [e for e in reversed(data["history"]) if e.get("stage") == STAGES[i]]
         if history and history[0]["action"] == "revise":
             print("本次返修要求", history[0]["note"])
@@ -82,6 +85,7 @@ def parser():
     init.add_argument("title")
     init.add_argument("--count", type=int, default=18)
     cmd.add_parser("status")
+    cmd.add_parser("export", help="仅重建已全部通过的定稿表情")
     for k in ("submit", "approve", "revise"):
         q = cmd.add_parser(k)
         q.add_argument("stage", choices=STAGES)
@@ -91,6 +95,7 @@ def parser():
             q.add_argument("version", type=int, help="本次送审版号，如 2")
             q.add_argument("--reply", required=True, help="用户明确确认该版的原话")
         else:
+            q.add_argument("--only", type=int, nargs="+", help="只允许改变的整套序号，配图用 1 至 5")
             q.add_argument("--note", required=True, help="返修说明")
     return p
 
@@ -109,22 +114,33 @@ def run(a):
             verify(root, data)
             display(data)
             return
+        if a.cmd == 'export':
+            from deliver import export_final
+            export_final(root,data)
+            save(state,data)
+            return
         i = STAGES.index(a.stage)
         row = data["steps"][i]
         require(i <= current(data), "上一阶段尚未通过审核，不能跳步。")
         verify(root, data, i if a.cmd == "revise" else 3)
         if a.cmd == "revise":
             require(a.note.strip() and row["state"] != "draft", "请注明返修原因。未送审的草稿可直接修改。")
+            limit=5 if i==2 else data['count']
+            if a.only and not all(1<=n<=limit for n in a.only):
+                raise ValueError('返修序号越界')
+            if a.only:
+                verify(root,data,i+1)
             for j in range(i, 3):
                 old = data["steps"][j]
                 data["steps"][j] = dict(state="draft", version=old["version"] + int(old["state"] != "draft"))
+            if a.only:
+                data["steps"][i]["only"]=sorted(set(a.only))
         elif a.cmd == "submit":
             require(row["state"] == "draft", "该阶段已送审或确认。变更请走 revise。")
             folder = (root / a.folder).resolve()
             mark = digest(root, a.folder)
-            wanted = (".png", ".gif", ".png")[i]
-            require(any(f.is_file() and f.suffix.lower() == wanted for f in folder.rglob("*")),
-                    f"送审目录内没有 {wanted} 成品。")
+            from quality import validate_submit
+            validate_submit(root,data,i,folder)
             rel = folder.relative_to(root)
             for event in data["history"]:
                 if event["action"] == "submit":
@@ -143,17 +159,24 @@ def run(a):
         if a.cmd == "approve":
             event.update(reply=a.reply.strip())
         if a.cmd == "revise":
-            event.update(note=a.note.strip())
+            event.update(note=a.note.strip(), only=a.only)
     data["history"].append(event)
-    with tempfile.NamedTemporaryFile(dir=root, mode="w", encoding="utf-8", delete=False) as tmp:
+    if a.cmd == "approve" and a.stage == "promo":
+        from deliver import export_final
+        export_final(root,data)
+    save(state,data)
+    display(data)
+
+
+def save(state,data):
+    with tempfile.NamedTemporaryFile(dir=state.parent, mode="w", encoding="utf-8", delete=False) as tmp:
         json.dump(data, tmp, ensure_ascii=False, indent=2)
         tmp.write("\n")
     os.replace(tmp.name, state)
-    display(data)
 
 
 if __name__ == "__main__":
     try:
         run(parser().parse_args())
-    except (ValueError, OSError, KeyError, IndexError, TypeError) as e:
+    except (ValueError, OSError, KeyError, IndexError, TypeError, ImportError) as e:
         sys.exit(f"审核记录未更新。{e}")

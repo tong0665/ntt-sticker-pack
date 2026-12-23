@@ -1,4 +1,4 @@
 interface:
   display_name: "NTT sticker pack"
-  short_description: "用糯团团原始形象分三步制作静态表情、循环动图和五张上传配图"
+  short_description: "糯团团三步审核、专属聊天图、单格返修和定稿文件夹自动整理"
   default_prompt: "用 $ntt-sticker-pack 做一套糯团团的周末日常表情包，先画静态 PNG 给我审核。"
