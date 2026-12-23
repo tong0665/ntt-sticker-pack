@@ -1,6 +1,7 @@
 # Preserve the bytes checked by files.json on Windows, macOS and Linux.
 *.md text eol=lf
 *.txt text eol=lf
+*.html text eol=lf
 *.json text eol=lf
 *.yaml text eol=lf
 *.py text eol=lf

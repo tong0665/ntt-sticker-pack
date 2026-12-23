@@ -30,6 +30,7 @@ def preview(data,idx,files,phrases,copy_page=""):
         fmt='jpeg' if f.suffix.lower() in ('.jpg','.jpeg') else f.suffix[1:].lower()
         url='data:image/'+fmt+';base64,'+base64.b64encode(f.read_bytes()).decode('ascii')
         cards.append(f'<a download="{html.escape(f.name)}" href="{url}"><figure><img alt="{label}" src="{url}"></figure><span>{label}</span></a>')
+    review_link='<a href="逐帧对照.html">逐帧对照与慢放</a>　' if idx==1 else ''
     size=320 if idx==2 else 240
     return f'''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} · {LABELS[idx]}</title>
@@ -43,7 +44,7 @@ img{{max-width:100%;max-height:{size}px}}span{{display:block;padding:12px;overfl
 #dark:checked~main figure{{background:#24252c}}#small:checked~main img{{max-width:96px;max-height:96px}}
 #small:checked~main figure{{height:108px}}#small:checked~main{{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}}
 </style><h1>{title}</h1><header>{LABELS[idx]} · v{version} · {len(files)} 张　点图保存单张</header>
-<input id="dark" type="checkbox"><label for="dark">深色底</label>　<input id="small" type="checkbox"><label for="small">缩小查看</label>
+{review_link}<input id="dark" type="checkbox"><label for="dark">深色底</label>　<input id="small" type="checkbox"><label for="small">缩小查看</label>
 <p></p><main>{''.join(cards)}</main>{copy_page}</html>'''
 
 
@@ -84,6 +85,10 @@ def build(root,mode,work):
             prior=prior_lines(root.parent,root)
             report+=['','文案比对 · 历史 '+str(len(prior))+' 条']+check_lines(phrases,prior)
             report+=['','图片文字比对']+proof(list(files.values()),phrases)
+        if idx==1:
+            from motion_review import PAGE, make_page
+            (stage/PAGE).write_text(make_page(data,files,source_files(root,data,0)),encoding='utf-8')
+            report+=['','逐帧对照.html · 帧号从 00 起。请复核所有帧的轮廓、五官、接触点和首尾衔接，深浅底各播放至少两轮。跳变提示无法判定形体与重线。']
         copy_page=''
         if idx==2:
             draft=work/album.INPUT

@@ -201,6 +201,11 @@ def validate_submit(root,data,idx,folder):
             raise ValueError('聊天图对照和当前版本或历史图库不符，请重新打包。')
     from deliver import preview, source_files
     copy_page=''
+    if idx==1:
+        from motion_review import PAGE, make_page
+        page=folder/PAGE
+        if not page.is_file() or page.read_text(encoding='utf-8')!=make_page(data,files,source_files(root,data,0)):
+            raise ValueError('逐帧对照页缺失或与静态稿、GIF 不一致，请从工作稿重新打包。')
     if idx==2:
         import album
         copy_page=album.check_package(folder,source_files(root,data,1))

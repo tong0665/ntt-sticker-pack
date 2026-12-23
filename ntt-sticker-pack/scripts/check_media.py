@@ -28,6 +28,39 @@ def number(stem):
     raise ValueError('缺少有效编号，文件名可用 01-R1C1 或 01-文案')
 
 
+def motion_flags(thumbs):
+    """Visible differences on premultiplied 48px thumbnails, including the seam."""
+    def distance(a, b):
+        return sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 4
+
+    n = len(thumbs)
+    diffs = [distance(thumbs[i], thumbs[(i + 1) % n]) for i in range(n)]
+    # An isolated pop on a still pose has only two active transitions.
+    # Do not use the pop itself as the baseline in that case.
+    active = [v for v in diffs if v > .1]
+    typical = median(active if len(active) > 2 else diffs)
+    flagged, notes = set(), []
+    if diffs[-1] > max(4, typical * 3):
+        flagged.update((n - 1, 0))
+        notes.append(f'首尾跳变偏大（帧号 {n-1:02} → 00）')
+    jumps = [i for i in range(n - 1) if diffs[i] > max(5, typical * 4)]
+    if jumps:
+        for i in jumps:
+            flagged.update((i, i + 1))
+        notes.append('相邻帧跳变偏大（帧号 ' + '、'.join(f'{i:02} → {i+1:02}' for i in jumps) + '）')
+    # Look for A-B-A pops, even when the odd frame is first or last.
+    flashes = []
+    for i in range(n):
+        short = min(diffs[i - 1], diffs[i])
+        if (short > max(1, typical * 1.4)
+                and distance(thumbs[i - 1], thumbs[(i + 1) % n]) < short * .55):
+            flashes.append(i)
+    if flashes:
+        flagged.update(flashes)
+        notes.append('疑似单帧闪回（帧号 ' + '、'.join(f'{i:02}' for i in flashes) + '）')
+    return diffs, sorted(flagged), notes
+
+
 def inspect(path, mode):
     size = path.stat().st_size
     warnings = []
@@ -56,7 +89,7 @@ def inspect(path, mode):
         frames, times, thumbs = [], [], []
         borders = []
         touches = False
-        for i, frame in enumerate(ImageSequence.Iterator(im), 1):
+        for i, frame in enumerate(ImageSequence.Iterator(im)):
             frame.load()
             if mode == 'promo':
                 rgba = frame.convert('RGBA')
@@ -75,7 +108,7 @@ def inspect(path, mode):
             alpha = rgba.getchannel('A')
             low, high = alpha.getextrema()
             if low or not high:
-                raise ValueError(f'第 {i} 帧缺少透明背景或全透明')
+                raise ValueError(f'帧号 {i:02} 缺少透明背景或全透明')
             # 排除缩放时透明像素产生的极低 Alpha 噪声。
             a = alpha.tobytes()
             touches |= max(a[:240] + a[-240:] + a[::240] + a[239::240]) >= 16
@@ -83,7 +116,7 @@ def inspect(path, mode):
             frames.append(hashlib.sha256(rgba.convert('RGBa').tobytes()).digest())
             if mode=='gif':
                 thumbs.append(rgba.convert('RGBa').resize((48,48)))
-            if i == 1 or i % 5 == 0:
+            if i == 0 or (i + 1) % 5 == 0:
                 borders.append(border_pixels(rgba))
             times.append(frame.info.get('duration', 0))
         if any(v[0]<.82 or v[1]<.68 or v[2]<.21 or v[3]>.65 for v in borders):
@@ -97,13 +130,8 @@ def inspect(path, mode):
                 raise ValueError('只有两个不同画面，缺少真实中间动作')
             if min(times) <= 0:
                 raise ValueError('存在无时长帧')
-            diffs=[sum(ImageStat.Stat(ImageChops.difference(x,y)).mean)/4
-                   for x,y in zip(thumbs,thumbs[1:]+thumbs[:1])]
-            typical=median([v for v in diffs if v>.1] or [0])
-            if diffs[-1] > max(4,typical*3):
-                warnings.append('首尾跳变偏大')
-            if max(diffs) > max(5,typical*4):
-                warnings.append(f'第 {diffs.index(max(diffs))+1} 帧后跳变偏大')
+            diffs, _, notices = motion_flags(thumbs)
+            warnings.extend(notices)
             if len(set(frames)) < len(frames)*.45 or max(diffs)<.45:
                 warnings.append('重复帧较多或可见动作过小')
             if frames[0]==frames[-1]:

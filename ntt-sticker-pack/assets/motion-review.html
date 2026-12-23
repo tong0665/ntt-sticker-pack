@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>逐帧对照</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fcf8f0;color:#3f281c;font:15px/1.5 system-ui,sans-serif;--mat:#f5ede0;--caption:#6c5042}
+body.dark{--mat:#25242d;--caption:#f8f2e8}
+main{max-width:1060px;margin:auto;padding:24px 18px}
+header,.row,.group,.scrub{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(22px,4vw,31px);overflow-wrap:anywhere}
+h2{font-size:18px}
+header span,p,small{color:#765749;font-size:13px}
+section{margin:16px 0;padding:16px 20px;background:white;border:1px solid #eadbcb;border-radius:18px}
+button,select{color:inherit;background:white;font:inherit;font-weight:600;cursor:pointer;border:1px solid #dbcbb9;border-radius:10px;padding:8px 12px;max-width:100%}
+button:hover,select:hover,button[aria-pressed=true]{background:#fff1d9;border-color:#de812e}
+:focus-visible{outline:3px solid #197f99;outline-offset:1px}
+#menu{max-width:min(100%,380px);font-size:17px}
+#go{min-width:80px;color:white;background:#40291d;border-color:#40291d}
+.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;border-radius:11px;overflow:hidden;margin:14px 0}
+figure{background:var(--mat);color:var(--caption);text-align:center;padding:12px 4px 8px;font-size:13px;font-weight:600}
+figure img,canvas{max-width:100%;height:auto;vertical-align:middle;margin-bottom:6px}
+.big figure img,.big canvas{width:480px}
+.scrub{flex-wrap:nowrap;font:600 14px ui-monospace,monospace;color:#78503d;margin-bottom:14px;white-space:nowrap}
+input{flex:1;min-width:30px;cursor:pointer;accent-color:#d05e1e}
+small{display:block;margin-top:12px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:7px;margin-top:10px}
+#grid button{padding:3px;background:var(--mat);color:var(--caption);border:2px solid transparent;font:600 13px ui-monospace,monospace}
+#grid img{display:block;width:100%;margin-bottom:4px}
+#grid button[aria-current=true]{border-color:#187963}
+#grid button.flag{background:linear-gradient(#ffd580,#ffd580) bottom/100% 23px no-repeat,var(--mat);color:#5d3218}
+@media(max-width:670px){
+ main{padding:14px 10px}section{padding:10px;margin:10px 0}
+ .group,.row,header{gap:6px}button,select,#menu{padding:8px;font-size:13px}
+ .scrub{font-size:12px;gap:4px}.views{margin:10px 0}
+ .big .views{grid-template-columns:1fr}.big figure:first-child{display:none}
+ #grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}small{display:none}
+}
+</style>
+<main>
+  <header><h1 id="title"></h1><span id="summary"></span></header>
+  <section>
+    <div class="row">
+      <select id="menu" aria-label="选择表情"></select>
+      <div class="group">
+        <button id="bg" aria-pressed="false">深色底</button>
+        <button id="zoom" aria-pressed="false">放大</button>
+      </div>
+    </div>
+    <div class="views">
+      <figure><img id="still" width="240" height="240" alt="已通过的静态图"><figcaption>静态定稿</figcaption></figure>
+      <figure><canvas id="screen" width="240" height="240" aria-label="GIF 解码画面"></canvas><figcaption id="caption"></figcaption></figure>
+    </div>
+    <div class="scrub">
+      <span id="counter"></span><input id="seek" type="range" aria-label="帧号" min="0" value="0"><span id="time"></span>
+    </div>
+    <div class="row">
+      <div class="group">
+        <button id="prev">上一帧</button><button id="go">暂停</button><button id="next">下一帧</button>
+        <select id="rate" aria-label="播放速度"><option value="1">原速</option><option value="0.5">0.5 倍速</option><option value="0.25">0.25 倍速</option></select>
+      </div>
+      <div class="group"><button id="back">← 上一枚</button><button id="forward">下一枚 →</button></div>
+    </div>
+    <small>空格播放或暂停　·　左右键逐帧查看　·　上下键切换表情　·　帧号从 00 开始</small>
+  </section>
+  <div class="row"><h2 id="count"></h2><p id="hint"></p></div>
+  <p>点缩略图暂停。请逐帧核对耳根、脸颊、爪子和遮挡处的轮廓，连看末帧与首帧。</p>
+  <nav id="grid" aria-label="全部帧"></nav>
+</main>
+<script>
+const data=__NTT_DATA__;
+const $=id=>document.getElementById(id), pad=n=>String(n).padStart(2,'0');
+const ctx=$('screen').getContext('2d'), menu=$('menu'), grid=$('grid');
+const only=data.only || [], items=data.items;
+let pos, frame, pictures, starts, duration, elapsed, last, playing=true, ready=false;
+document.title=data.title+' · 逐帧对照';
+$('title').textContent=data.title;
+$('summary').textContent='逐帧对照 · 动图 v'+data.version+' · '+items.length+' 枚'+
+  (only.length?' · 修订 '+only.map(pad).join('、'):'');
+items.forEach((item,i)=>{
+  const name=pad(item.id)+'　'+item.name+(only.includes(item.id)?' · 修订':'');
+  menu.add(new Option(name,i));
+});
+
+function show(i){
+  if(frame!==undefined) grid.children[frame].removeAttribute('aria-current');
+  frame=(i+pictures.length)%pictures.length;
+  grid.children[frame].setAttribute('aria-current','true');
+  $('seek').value=frame;
+  $('counter').textContent='帧 '+pad(frame)+' / '+pad(pictures.length-1);
+  $('time').textContent=(starts[frame]/1000).toFixed(2)+' / '+(duration/1000).toFixed(2)+' s';
+  if(ready){
+    ctx.clearRect(0,0,240,240);
+    ctx.drawImage(pictures[frame],0,0,240,240);
+  }
+}
+function play(on){
+  playing=on;
+  last=performance.now();
+  $('go').textContent=playing?'暂停':'播放';
+}
+function seek(i){
+  play(false);
+  show(i);
+  elapsed=starts[frame];
+}
+async function choose(i){
+  pos=(i+items.length)%items.length;
+  const item=items[pos], flags=new Set(item.flags);
+  menu.selectedIndex=pos;
+  $('still').src=item.still;
+  $('seek').max=item.frames.length-1;
+  $('count').textContent='全部 '+item.frames.length+' 帧';
+  $('hint').textContent=flags.size?'黄色标出 '+flags.size+' 帧供复核，需结合前后帧判断。':'未标出跳变，仍请检查所有画面。';
+  $('caption').textContent='GIF 解码帧';
+  ctx.clearRect(0,0,240,240);
+  ready=false;
+  frame=undefined;
+  elapsed=duration=0;
+  starts=item.ms.map(ms=>{const start=duration; duration+=ms; return start});
+  grid.replaceChildren();
+  const batch=pictures=item.frames.map((src,j)=>{
+    const img=new Image(), button=document.createElement('button');
+    img.alt='';
+    img.src=src;
+    button.classList.toggle('flag',flags.has(j));
+    button.append(img,pad(j)+(flags.has(j)?' · 复核':''));
+    button.title=pad(j)+' · '+item.ms[j]+' ms';
+    button.onclick=()=>seek(j);
+    grid.append(button);
+    return img;
+  });
+  show(0);
+  try{
+    await Promise.all(batch.map(img=>img.decode()));
+    if(batch!==pictures) return;
+    ready=true;
+    last=performance.now();
+    show(frame);
+  }catch{
+    if(batch===pictures) $('caption').textContent='帧图解码失败，请重新核对源文件。';
+  }
+}
+function tick(now){
+  if(ready && playing){
+    elapsed=(elapsed+Math.max(0,now-last)*Number($('rate').value))%duration;
+    const end=starts.findIndex(start=>start>elapsed);
+    const i=end<0?starts.length-1:end-1;
+    if(frame!==i) show(i);
+  }
+  last=now;
+  requestAnimationFrame(tick);
+}
+menu.onchange=()=>choose(menu.selectedIndex);
+$('seek').oninput=e=>seek(+e.target.value);
+$('go').onclick=()=>play(!playing);
+$('prev').onclick=()=>seek(frame-1);
+$('next').onclick=()=>seek(frame+1);
+$('back').onclick=()=>choose(pos-1);
+$('forward').onclick=()=>choose(pos+1);
+for(const [id,cls] of [['bg','dark'],['zoom','big']]){
+  $(id).onclick=()=>$(id).setAttribute('aria-pressed',document.body.classList.toggle(cls));
+}
+document.onkeydown=e=>{
+  if(e.target.tagName==='SELECT'||e.altKey||e.metaKey||e.ctrlKey) return;
+  const action={' ':$('go'),ArrowRight:$('next'),ArrowLeft:$('prev'),ArrowUp:$('back'),ArrowDown:$('forward')}[e.key];
+  if(action){e.preventDefault();action.click()}
+};
+choose(Math.max(0,items.findIndex(item=>item.id===only[0])));
+requestAnimationFrame(tick);
+</script>
+</html>

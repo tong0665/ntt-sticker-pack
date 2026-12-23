@@ -1,25 +1,25 @@
-# 糯团团表情包 · NTT sticker pack 2.1.0
+# 糯团团表情包 · NTT sticker pack 2.2.0
 
 给 Codex 一个主题，沿用糯团团原始形象，依次制作静态表情、循环动图和上传配图。每一步等你看稿确认后再继续。三步通过后，交付 **定稿表情** 文件夹和 **上架文案.txt**。
 
-**[下载 v2.1.0 安装包](https://github.com/tong0665/ntt-sticker-pack/raw/refs/heads/main/downloads/NTT-sticker-pack-v2.1.0.zip)**　·　[安装到 Codex](#安装到-codex)　·　[开始制作](#开始制作)　·　[安装与使用说明](./安装与使用.txt)
+**[下载 v2.2.0 安装包](https://github.com/tong0665/ntt-sticker-pack/raw/refs/heads/main/downloads/NTT-sticker-pack-v2.2.0.zip)**　·　[安装到 Codex](#安装到-codex)　·　[开始制作](#开始制作)　·　[安装与使用说明](./安装与使用.txt)
 
 [![糯团团 2.1 三步审核和定稿目录](./00-糯团团使用指南.png)](./00-糯团团使用指南.png)
 
 ## 安装到 Codex
 
-在要安装或更新的那台电脑上，打开 Codex，把这段话直接发给它。首次安装和从原版 v1.0、v1.1、v2.0.0、v2.0.1 升级都可以用。
+在要安装或更新的那台电脑上，打开 Codex，把这段话直接发给它。首次安装和从原版 v1.0、v1.1、v2.0.0、v2.0.1、v2.1.0 升级都可以用。
 
 ```text
 请从 https://github.com/tong0665/ntt-sticker-pack 下载 README 顶部的最新安装包，解压到临时目录，运行解压目录的 install.py --upgrade，安装或更新 $ntt-sticker-pack。保留旧版备份和本地自定义内容，不动现有表情项目。按 files.json 核验已安装文件，检查 Python、Pillow 和 FFmpeg，并告诉我实际安装的版本和路径。
 ```
 
-完成后重启 Codex，打开新对话，继续使用 `$ntt-sticker-pack`。当前版本为 **2.1.0**。每台电脑各自安装一次，GitHub 上的更新不会自动改动本机文件。
+完成后重启 Codex，打开新对话，继续使用 `$ntt-sticker-pack`。当前版本为 **2.2.0**。每台电脑各自安装一次，GitHub 上的更新不会自动改动本机文件。
 
 <details>
 <summary>手动安装、备份与依赖</summary>
 
-[下载安装包](https://github.com/tong0665/ntt-sticker-pack/raw/refs/heads/main/downloads/NTT-sticker-pack-v2.1.0.zip) 并解压。打开包含 `install.py`、`files.json`、`files-v1.1.json`、`files-v2.0.json`、`files-v2.0.1.json` 和 `ntt-sticker-pack/` 的仓库根目录，按系统运行一条命令。
+[下载安装包](https://github.com/tong0665/ntt-sticker-pack/raw/refs/heads/main/downloads/NTT-sticker-pack-v2.2.0.zip) 并解压。打开包含 `install.py`、`files.json`、`files-v1.1.json`、`files-v2.0.json`、`files-v2.0.1.json`、`files-v2.1.0.json` 和 `ntt-sticker-pack/` 的仓库根目录，按系统运行一条命令。
 
 | 系统 | 首次安装或更新 |
 | --- | --- |
@@ -47,6 +47,12 @@ $ntt-sticker-pack 做一套糯团团的周末露营表情包
 | ③ 配图和上架文案 | 横幅、赞赏引导、赞赏致谢、封面、聊天图及四类上架文案 | 配图和文案通过，定稿 |
 
 每步都有可离线打开的网页预览和单图 ZIP。需要返修可说「第二页第 5 格改成‘明天再说’，其他不动」或「只改第 5 张聊天图」。新版本会重新送审。最终由你自行上传。
+
+## 2.2 关键帧与逐帧对照
+
+动图先画起势、蓄力、峰值和回程，按接触点补过渡。手脚和道具分开运动，头身、五官比例保持稳定。静态和动图都检查耳根、脸缘、爪底、腹线和道具交界，同一条边只描一次。[查看具体画法和验收细节](./ntt-sticker-pack/references/motion.md)。
+
+第二步打包时自动生成离线的 **逐帧对照.html**。左侧为已通过的静态稿，右侧按实际时长播放 GIF 解码帧。可以点缩略图暂停、逐帧跨过首尾、切换深浅底、放大或用半速和四分之一速查看。黄色标记提示可疑跳变或单帧闪回。形体走样、重复线条仍需逐帧目检。送审前还要在原速下检查整套循环。
 
 ## 2.1 新增上架文案
 
