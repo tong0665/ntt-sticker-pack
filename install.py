@@ -37,7 +37,12 @@ def upgrade(target, manifest):
     if target.is_symlink() or (target / "SKILL.md").is_symlink():
         raise ValueError("已保留包含符号链接的旧目录。")
     skill_digest = hashlib.sha256((target / "SKILL.md").read_bytes()).hexdigest()
-    if skill_digest == "3eeddf1b3f24da305d22e3a50d68639493f2dc0b9dea421391d12fee922cccd0":
+    if skill_digest == "8628c2721518349bc32c740179a86c26dfb59f54c9532b5e9c23ed04a1f69365":
+        # The first 2.2.0 bundle differs only in the embedded quick-start image.
+        old = dict(manifest)
+        old[GUIDE] = "4bab42555741d39cb8b88d95515c472bf0ab1deb1e7ae125203e52c3c518f7c6"
+        want = "60ffa19950ef8bc5ad050e8c913c0bae310b76ef3cf75b4191eb93cf2401e8db"
+    elif skill_digest == "3eeddf1b3f24da305d22e3a50d68639493f2dc0b9dea421391d12fee922cccd0":
         old = json.loads((HERE / "files-v2.1.0.json").read_text(encoding="utf-8"))
         want = "32202829e5dc8b4fb9ecb28d33ceba60420b3d6eafc5f1b239e0b095dc7a3213"
     elif skill_digest == "2109fac1f960c9cd87bdfdbd081db13a854ff0a7ff6a2b6af852a7d35af01c19":
@@ -90,7 +95,7 @@ def upgrade(target, manifest):
 
 def main():
     parser = argparse.ArgumentParser(allow_abbrev=False)
-    parser.add_argument("--upgrade", action="store_true", help="仅升级未修改的 v1.0、v1.1、v2.0.0、v2.0.1 或 v2.1.0 版本")
+    parser.add_argument("--upgrade", action="store_true", help="仅升级未修改的 v1.0、v1.1、v2.0.0、v2.0.1、v2.1.0 或带旧图解的 v2.2.0 版本")
     args = parser.parse_args()
     manifest = json.loads((HERE / "files.json").read_text(encoding="utf-8"))
     required = {
@@ -110,7 +115,7 @@ def main():
         except ValueError as exc:
             if args.upgrade:
                 return upgrade(target, manifest)
-            raise ValueError(f"已保留现有技能 {target}。若要升级未修改的 v1.0、v1.1、v2.0.0、v2.0.1 或 v2.1.0，请加 --upgrade。") from exc
+            raise ValueError(f"已保留现有技能 {target}。若要升级未修改的 v1.0、v1.1、v2.0.0、v2.0.1、v2.1.0 或带旧图解的 v2.2.0，请加 --upgrade。") from exc
         print("相同版本已安装，无需重复复制。", target)
         return
     root.mkdir(parents=True, exist_ok=True)

@@ -4,11 +4,11 @@
 
 **[下载 v2.2.0 安装包](https://github.com/tong0665/ntt-sticker-pack/raw/refs/heads/main/downloads/NTT-sticker-pack-v2.2.0.zip)**　·　[安装到 Codex](#安装到-codex)　·　[开始制作](#开始制作)　·　[安装与使用说明](./安装与使用.txt)
 
-[![糯团团 2.1 三步审核和定稿目录](./00-糯团团使用指南.png)](./00-糯团团使用指南.png)
+[![糯团团 2.2.0 使用指南 · 三步审核、关键帧与逐帧检查](./ntt-sticker-pack/assets/quick-start.png)](./00-糯团团使用指南.png)
 
 ## 安装到 Codex
 
-在要安装或更新的那台电脑上，打开 Codex，把这段话直接发给它。首次安装和从原版 v1.0、v1.1、v2.0.0、v2.0.1、v2.1.0 升级都可以用。
+在要安装或更新的那台电脑上，打开 Codex，把这段话直接发给它。首次安装和从原版 v1.0、v1.1、v2.0.0、v2.0.1、v2.1.0 升级都可以用。如果已安装 2.2.0 但图解仍显示 2.1，也可以用同一条指令更新图解。
 
 ```text
 请从 https://github.com/tong0665/ntt-sticker-pack 下载 README 顶部的最新安装包，解压到临时目录，运行解压目录的 install.py --upgrade，安装或更新 $ntt-sticker-pack。保留旧版备份和本地自定义内容，不动现有表情项目。按 files.json 核验已安装文件，检查 Python、Pillow 和 FFmpeg，并告诉我实际安装的版本和路径。
