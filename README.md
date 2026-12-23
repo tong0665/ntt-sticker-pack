@@ -1,25 +1,25 @@
-# 糯团团表情包 · NTT sticker pack 2.0.1
+# 糯团团表情包 · NTT sticker pack 2.1.0
 
-给 Codex 一个主题，沿用糯团团原始形象，依次制作静态表情、循环动图和上传配图。每一步等你看稿确认后再继续。三步通过后，直接打开 **定稿表情** 文件夹即可取用。
+给 Codex 一个主题，沿用糯团团原始形象，依次制作静态表情、循环动图和上传配图。每一步等你看稿确认后再继续。三步通过后，交付 **定稿表情** 文件夹和 **上架文案.txt**。
 
-**[下载 v2.0.1 安装包](https://github.com/tong0665/ntt-sticker-pack/raw/refs/heads/main/downloads/NTT-sticker-pack-v2.0.1.zip)**　·　[安装到 Codex](#安装到-codex)　·　[开始制作](#开始制作)　·　[安装与使用说明](./安装与使用.txt)
+**[下载 v2.1.0 安装包](https://github.com/tong0665/ntt-sticker-pack/raw/refs/heads/main/downloads/NTT-sticker-pack-v2.1.0.zip)**　·　[安装到 Codex](#安装到-codex)　·　[开始制作](#开始制作)　·　[安装与使用说明](./安装与使用.txt)
 
-[![糯团团 2.0 三步审核和定稿目录](./00-糯团团使用指南.png)](./00-糯团团使用指南.png)
+[![糯团团 2.1 三步审核和定稿目录](./00-糯团团使用指南.png)](./00-糯团团使用指南.png)
 
 ## 安装到 Codex
 
-在要安装或更新的那台电脑上，打开 Codex，把这段话直接发给它。首次安装和从原版 v1.0、v1.1、v2.0.0 升级都可以用。
+在要安装或更新的那台电脑上，打开 Codex，把这段话直接发给它。首次安装和从原版 v1.0、v1.1、v2.0.0、v2.0.1 升级都可以用。
 
 ```text
 请从 https://github.com/tong0665/ntt-sticker-pack 下载 README 顶部的最新安装包，解压到临时目录，运行解压目录的 install.py --upgrade，安装或更新 $ntt-sticker-pack。保留旧版备份和本地自定义内容，不动现有表情项目。按 files.json 核验已安装文件，检查 Python、Pillow 和 FFmpeg，并告诉我实际安装的版本和路径。
 ```
 
-完成后重启 Codex，打开新对话，继续使用 `$ntt-sticker-pack`。当前版本为 **2.0.1**。每台电脑各自安装一次，GitHub 上的更新不会自动改动本机文件。
+完成后重启 Codex，打开新对话，继续使用 `$ntt-sticker-pack`。当前版本为 **2.1.0**。每台电脑各自安装一次，GitHub 上的更新不会自动改动本机文件。
 
 <details>
 <summary>手动安装、备份与依赖</summary>
 
-[下载安装包](https://github.com/tong0665/ntt-sticker-pack/raw/refs/heads/main/downloads/NTT-sticker-pack-v2.0.1.zip) 并解压。打开包含 `install.py`、`files.json`、`files-v1.1.json`、`files-v2.0.json` 和 `ntt-sticker-pack/` 的仓库根目录，按系统运行一条命令。
+[下载安装包](https://github.com/tong0665/ntt-sticker-pack/raw/refs/heads/main/downloads/NTT-sticker-pack-v2.1.0.zip) 并解压。打开包含 `install.py`、`files.json`、`files-v1.1.json`、`files-v2.0.json`、`files-v2.0.1.json` 和 `ntt-sticker-pack/` 的仓库根目录，按系统运行一条命令。
 
 | 系统 | 首次安装或更新 |
 | --- | --- |
@@ -44,17 +44,31 @@ $ntt-sticker-pack 做一套糯团团的周末露营表情包
 | --- | --- | --- |
 | ① 静态 PNG | 两张九宫格，共 18 枚，附编号和台词 | 静态通过，开始做动图 |
 | ② 循环 GIF | 240 × 240 像素，透明底，3 像素白边，无限循环 | 动图通过，做 5 张配图 |
-| ③ 上传配图 | 横幅、赞赏引导、赞赏致谢、封面和聊天图 | 配图通过，定稿 |
+| ③ 配图和上架文案 | 横幅、赞赏引导、赞赏致谢、封面、聊天图及四类上架文案 | 配图和文案通过，定稿 |
 
 每步都有可离线打开的网页预览和单图 ZIP。需要返修可说「第二页第 5 格改成‘明天再说’，其他不动」或「只改第 5 张聊天图」。新版本会重新送审。最终由你自行上传。
 
+## 2.1 新增上架文案
+
+第三步看配图时，同一页可以逐条复制以下内容。比如「再睡五分钟」这张表情，可以用「再睡会」触发。每套结合当期画面重新写，定稿时另附一份纯文本。
+
+| 交付项目 | 默认数量 | 每项上限 |
+| --- | --- | --- |
+| 表情专辑名称推荐 | 5 个 | 8 字 |
+| 专辑简介 | 1 段 | 50 字 |
+| 赞赏引导语 | 5 句 | 15 字 |
+| 口语化快捷触发用语 | 18 条，每枚 GIF 对应一条 | 4 字 |
+
+[查看文案写作与检查方式](./ntt-sticker-pack/references/album.md)。只改文字可以说「把第 4 条赞赏引导语写得俏皮些，图片和其他文案不动」。
+
 ```text
+上架文案.txt
 定稿表情/
 ├── GIF/    18 张单枚 GIF 动图
 └── 配图/    5 张上传配图
 ```
 
-默认制作 18 枚，明确指定其他数量时按本期数量交付。预览、质检、提示词和压缩包留在定稿文件夹外。
+默认制作 18 枚，明确指定其他数量时触发语也按本期数量一一对应。预览、质检、提示词和压缩包留在定稿文件夹外。
 
 ## v2.0 有哪些变化
 

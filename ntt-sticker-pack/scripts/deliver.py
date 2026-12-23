@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """仅整理现阶段工作稿，生成自包含网页和上传 ZIP。不会记录审核通过。"""
 import argparse
+import hashlib
+import album
 import base64
 import html
 import json
@@ -9,13 +11,13 @@ import tempfile
 import zipfile
 from pathlib import Path
 from history import check_lines, prior_lines, comparison, read_icon
-from quality import inspect_set, proof, verify_zip, locked_files, manifest
+from quality import inspect_set, proof, verify_zip, locked_files, manifest, previous
 from review import STATE, LABELS, STAGES, verify, current, digest
 
 DIRS=('01-静态','02-动图','03-配图')
 
 
-def preview(data,idx,files,phrases):
+def preview(data,idx,files,phrases,copy_page=""):
     title=html.escape(data['title'])
     version=data['steps'][idx]['version']
     cards=[]
@@ -42,7 +44,7 @@ img{{max-width:100%;max-height:{size}px}}span{{display:block;padding:12px;overfl
 #small:checked~main figure{{height:108px}}#small:checked~main{{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}}
 </style><h1>{title}</h1><header>{LABELS[idx]} · v{version} · {len(files)} 张　点图保存单张</header>
 <input id="dark" type="checkbox"><label for="dark">深色底</label>　<input id="small" type="checkbox"><label for="small">缩小查看</label>
-<p></p><main>{''.join(cards)}</main></html>'''
+<p></p><main>{''.join(cards)}</main>{copy_page}</html>'''
 
 
 def build(root,mode,work):
@@ -57,7 +59,8 @@ def build(root,mode,work):
     if (target.exists() or target.is_symlink() or target.parent.is_symlink()
             or work==root or root not in work.parents or work in target.parents or target in work.parents):
         raise ValueError('须使用项目内独立工作目录，且版本目录须未被占用。')
-    if not (work/'成品').is_dir() or work.is_symlink():
+    only=row.get('only')
+    if (not (work/'成品').is_dir() and only!=[]) or work.is_symlink():
         raise ValueError('工作稿缺少「成品」子目录')
     if any(p.is_symlink() for p in work.rglob('*')):
         raise ValueError('工作稿不能包含符号链接')
@@ -70,7 +73,7 @@ def build(root,mode,work):
                 shutil.copytree(work/name,stage/name,ignore=shutil.ignore_patterns('.*','Thumbs.db','desktop.ini'))
         if idx==0:
             shutil.copyfile(work/'台词.txt',stage/'台词.txt')
-        only=row.get('only')
+        (stage/'成品').mkdir(exist_ok=True)
         locked=locked_files(root,data,mode,only)
         for k,f in locked.items():
             dest=stage/'成品'/f.name
@@ -81,12 +84,28 @@ def build(root,mode,work):
             prior=prior_lines(root.parent,root)
             report+=['','文案比对 · 历史 '+str(len(prior))+' 条']+check_lines(phrases,prior)
             report+=['','图片文字比对']+proof(list(files.values()),phrases)
+        copy_page=''
         if idx==2:
+            draft=work/album.INPUT
+            if only:
+                old=previous(root,data,mode)/album.INPUT
+                if old.is_file():
+                    if draft.exists() and draft.read_bytes()!=old.read_bytes():
+                        raise ValueError('只返修配图时保留原上架文案')
+                    draft=old
+            if not draft.is_file():
+                raise ValueError('第三步还需填写上架文案.json，请按已审动图生成模板并写好四类文案。')
+            shutil.copyfile(draft,stage/album.INPUT)
+            gifs=source_files(root,data,1)
+            text,copy_page,notes=album.render(stage/album.INPUT,gifs)
+            (stage/album.OUTPUT).write_text(text,encoding='utf-8')
+            report.append(f'上架文案已核对 · 5 个专辑名 · 1 段简介 · 5 句赞赏引导语 · {len(gifs)} 条快捷触发用语')
+            report.extend(notes)
             report.append(f'已读取 {len(archive)} 张历史聊天图，须目检缩略图辨识度。')
             (stage/'聊天图对照.html').write_text(comparison(data['title'],read_icon(files[5]),archive),encoding='utf-8')
         if locked:
             report.append(f'已逐字节核对 {len(locked)} 个锁定文件。')
-        (stage/'预览.html').write_text(preview(data,idx,files,phrases),encoding='utf-8')
+        (stage/'预览.html').write_text(preview(data,idx,files,phrases,copy_page),encoding='utf-8')
         (stage/'质检.txt').write_text('\n'.join(report)+'\n',encoding='utf-8')
         with zipfile.ZipFile(stage/'上传.zip','x',compression=zipfile.ZIP_DEFLATED) as z:
             for f in files.values():
@@ -135,6 +154,8 @@ def export_final(root,data):
         refs={}
         for i,name in ((1,'GIF'),(2,'配图')):
             batch=source_files(root,data,i)
+            if i==1:
+                gifs=batch
             sub=new/name
             sub.mkdir(parents=True)
             for f in batch.values():
@@ -146,30 +167,43 @@ def export_final(root,data):
         if len(refs)!=data['count']+5:
             raise ValueError('定稿数量不符')
         mark=digest(root,new.relative_to(root))
+        copy_file=album.final_copy(root,data,Path(temp),gifs)
+        delivery=dict(sha256=mark)
+        if copy_file:
+            delivery['copy_sha256']=hashlib.sha256(copy_file.read_bytes()).hexdigest()
+        same=False
+        backup=None
         if dest.exists():
             if not dest.is_dir():
                 raise ValueError('定稿路径已被占用')
             existing=digest(root,dest.name)
             if existing==mark and {p.relative_to(dest) for p in dest.rglob('*') if p.is_file() and p.name!='.DS_Store'}==set(refs) and {p.relative_to(dest) for p in dest.rglob('*') if p.is_dir()}=={Path('GIF'),Path('配图')}:
-                data['delivery']=dict(sha256=mark)
-                print('现有定稿与通过版一致',dest)
-                return
-            if existing!=data.get('delivery',{}).get('sha256'):
+                same=True
+            elif existing!=data.get('delivery',{}).get('sha256'):
                 raise ValueError('已保留同名目录。请先核对其中的外部更改，不能覆盖。')
-            archive=root/'历史定稿'
-            if archive.is_symlink():
-                raise ValueError('请检查历史定稿路径')
-            archive.mkdir(exist_ok=True)
-            backup=Path(tempfile.mkdtemp(dir=archive,prefix=existing[:12]+'-'))/'定稿表情'
-            dest.rename(backup)
-            try:
+            else:
+                archive=root/'历史定稿'
+                if archive.is_symlink():
+                    raise ValueError('请检查历史定稿路径')
+                archive.mkdir(exist_ok=True)
+                backup=Path(tempfile.mkdtemp(dir=archive,prefix=existing[:12]+'-'))/'定稿表情'
+                dest.rename(backup)
+        replaced=False
+        try:
+            if not same:
                 new.rename(dest)
-            except OSError:
+                replaced=True
+            if copy_file:
+                copy_file.replace(root/album.OUTPUT)
+        except OSError:
+            if replaced:
+                dest.rename(new)
+            if backup:
                 backup.rename(dest)
-                raise
-        else:
-            new.rename(dest)
-        data['delivery']=dict(sha256=mark)
+            raise
+        data['delivery']=delivery
+        if copy_file:
+            print('已核对上架文案',root/album.OUTPUT)
     print(f"已核对定稿 · GIF {data['count']} 张 · 配图 5 张",dest)
 
 

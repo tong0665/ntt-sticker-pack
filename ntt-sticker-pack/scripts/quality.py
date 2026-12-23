@@ -88,7 +88,7 @@ def previous(root,data,mode):
 
 
 def locked_files(root,data,mode,only):
-    if not only:
+    if only is None:
         return {}
     old=previous(root,data,mode)
     if not old or not old.is_dir():
@@ -127,7 +127,7 @@ def locked_files(root,data,mode,only):
 
 
 def verify_lock(root,data,mode,only,files,phrases=None):
-    if not only:
+    if only is None:
         return
     old=locked_files(root,data,mode,only)
     if set(files)-set(only)!=set(old):
@@ -163,10 +163,10 @@ def inspect_set(root,data,idx,folder):
         candidate=read_icon(files[5])
         with Image.open(files[4]) as cover:
             thumb=cover.convert('RGBA').resize((50,50),Image.Resampling.LANCZOS)
-        if rank(candidate,[('封面',thumb)])[0][0]<7 and (not only or 5 in only):
+        if rank(candidate,[('封面',thumb)])[0][0]<7 and (only is None or 5 in only):
             raise ValueError('聊天图和封面缩略图过近，请独立设计聊天图')
         error=conflict(candidate,archive)
-        if error and (not only or 5 in only):
+        if error and (only is None or 5 in only):
             raise ValueError(error)
         if error:
             report.append('保留此次未指定修改的旧聊天图。'+error)
@@ -199,9 +199,18 @@ def validate_submit(root,data,idx,folder):
         actual=(folder/'聊天图对照.html').read_text(encoding='utf-8')
         if actual!=comparison(data['title'],read_icon(files[5]),archive):
             raise ValueError('聊天图对照和当前版本或历史图库不符，请重新打包。')
-    from deliver import preview
+    from deliver import preview, source_files
+    copy_page=''
+    if idx==2:
+        import album
+        copy_page=album.check_package(folder,source_files(root,data,1))
+        only=data["steps"][idx].get("only")
+        if only:
+            prior=previous(root,data,'promo')/album.INPUT
+            if prior.is_file() and prior.read_bytes()!=(folder/album.INPUT).read_bytes():
+                raise ValueError("只返修指定配图时须保留上次的上架文案")
     phrases=lines(folder/'台词.txt') if idx==0 else None
-    if (folder/'预览.html').read_text(encoding='utf-8')!=preview(data,idx,files,phrases):
+    if (folder/'预览.html').read_text(encoding='utf-8')!=preview(data,idx,files,phrases,copy_page):
         raise ValueError('预览和当前成品不符，请从工作稿重打包。')
 
 

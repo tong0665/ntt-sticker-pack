@@ -59,6 +59,8 @@ def display(data):
     print(f'{data["title"]} · {data["count"]} 枚')
     for label, row in zip(LABELS, data["steps"]):
         tag = {"draft": "未送审", "pending": "待用户审核", "approved": "用户已通过"}[row["state"]]
+        if row.get('album'):
+            label += '与上架文案'
         print(f'{label} v{row["version"]}  {tag}  {row.get("dir","")}')
     i = current(data)
     if i == 3:
@@ -67,6 +69,8 @@ def display(data):
         print(f"停止制作，等待用户审核 {LABELS[i]}。")
     else:
         print(f"当前只可制作 {LABELS[i]}。")
+        if data["steps"][i].get("only")==[]:
+            print("只改上架文案，五张配图保持原样")
         if data["steps"][i].get("only"):
             print("只改以下序号",data["steps"][i]["only"])
         history = [e for e in reversed(data["history"]) if e.get("stage") == STAGES[i]]
@@ -95,7 +99,9 @@ def parser():
             q.add_argument("version", type=int, help="本次送审版号，如 2")
             q.add_argument("--reply", required=True, help="用户明确确认该版的原话")
         else:
-            q.add_argument("--only", type=int, nargs="+", help="只允许改变的整套序号，配图用 1 至 5")
+            revision=q.add_mutually_exclusive_group()
+            revision.add_argument("--copy-only",action="store_true",help="只改上架文案，锁定五张配图")
+            revision.add_argument("--only", type=int, nargs="+", help="只允许改变的整套序号，配图用 1 至 5")
             q.add_argument("--note", required=True, help="返修说明")
     return p
 
@@ -128,12 +134,15 @@ def run(a):
             limit=5 if i==2 else data['count']
             if a.only and not all(1<=n<=limit for n in a.only):
                 raise ValueError('返修序号越界')
-            if a.only:
+            if a.copy_only:
+                require(i==2, "--copy-only 仅适用于上架文案")
+                a.only=[]
+            if a.only is not None:
                 verify(root,data,i+1)
             for j in range(i, 3):
                 old = data["steps"][j]
                 data["steps"][j] = dict(state="draft", version=old["version"] + int(old["state"] != "draft"))
-            if a.only:
+            if a.only is not None:
                 data["steps"][i]["only"]=sorted(set(a.only))
         elif a.cmd == "submit":
             require(row["state"] == "draft", "该阶段已送审或确认。变更请走 revise。")
@@ -141,6 +150,8 @@ def run(a):
             mark = digest(root, a.folder)
             from quality import validate_submit
             validate_submit(root,data,i,folder)
+            if i==2:
+                row['album']=True
             rel = folder.relative_to(root)
             for event in data["history"]:
                 if event["action"] == "submit":
