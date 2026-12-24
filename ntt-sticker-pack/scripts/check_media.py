@@ -1,11 +1,21 @@
 #!/usr/bin/env python3
 """只读检查单枚表情或五张上传配图。需 Python 3.9+ 和 Pillow 10+。"""
 import argparse
+import base64
 import hashlib
+import hmac
+from io import BytesIO
+import json
+import os
 import re
+import stat
+import sys
+import tempfile
+import zlib
 from pathlib import Path
 
 try:
+    import PIL
     from PIL import Image, ImageSequence, ImageChops, ImageStat
     from prepare import border_pixels
     from statistics import median
@@ -61,10 +71,16 @@ def motion_flags(thumbs):
     return diffs, sorted(flagged), notes
 
 
-def inspect(path, mode):
-    size = path.stat().st_size
+def frame_url(rgba):
+    out = BytesIO()
+    rgba.save(out, format='PNG', compress_level=2)
+    return 'data:image/png;base64,' + base64.b64encode(out.getvalue()).decode('ascii')
+
+
+def inspect(path, mode, *, snapshot=None, motion=None):
+    size = path.stat().st_size if snapshot is None else len(snapshot)
     warnings = []
-    with Image.open(path) as im:
+    with Image.open(path if snapshot is None else BytesIO(snapshot)) as im:
         fmt, dims = im.format, im.size
         info = f'{fmt} {dims[0]}×{dims[1]}  {size} B'
         if mode == 'promo':
@@ -113,9 +129,12 @@ def inspect(path, mode):
             a = alpha.tobytes()
             touches |= max(a[:240] + a[-240:] + a[::240] + a[239::240]) >= 16
             # 预乘 Alpha 后再比较，忽略完全透明区域里的隐藏 RGB。
-            frames.append(hashlib.sha256(rgba.convert('RGBa').tobytes()).digest())
+            premultiplied = rgba.convert('RGBa')
+            frames.append(hashlib.sha256(premultiplied.tobytes()).digest())
             if mode=='gif':
-                thumbs.append(rgba.convert('RGBa').resize((48,48)))
+                thumbs.append(premultiplied.resize((48,48)))
+                if motion is not None:
+                    motion.setdefault('frames', []).append(frame_url(rgba))
             if i == 0 or (i + 1) % 5 == 0:
                 borders.append(border_pixels(rgba))
             times.append(frame.info.get('duration', 0))
@@ -130,7 +149,9 @@ def inspect(path, mode):
                 raise ValueError('只有两个不同画面，缺少真实中间动作')
             if min(times) <= 0:
                 raise ValueError('存在无时长帧')
-            diffs, _, notices = motion_flags(thumbs)
+            diffs, flags, notices = motion_flags(thumbs)
+            if motion is not None:
+                motion.update(ms=times, flags=flags)
             warnings.extend(notices)
             if len(set(frames)) < len(frames)*.45 or max(diffs)<.45:
                 warnings.append('重复帧较多或可见动作过小')
@@ -140,6 +161,116 @@ def inspect(path, mode):
             if min(times) < 30 or max(times) > 150 or not 1800 <= sum(times) <= 2200 or not 17 <= len(times)*1000/sum(times) <= 23:
                 warnings.append('请复核帧间隔、总时长与流畅度')
         return key, info, warnings, hashlib.sha256(b''.join(frames)).digest()
+
+
+def _local_key(root):
+    """Keep the authentication key outside any portable project cache."""
+    base = Path(os.environ.get('XDG_CACHE_HOME', ''))
+    if not base.is_absolute():
+        if sys.platform == 'darwin':
+            base = Path.home() / 'Library' / 'Caches'
+        elif os.name == 'nt':
+            base = Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData' / 'Local')
+        else:
+            base = Path.home() / '.cache'
+    folder = base / 'ntt-sticker-pack'
+    if folder.is_symlink() or folder.resolve().is_relative_to(root):
+        raise OSError('无法在项目外安全保存缓存密钥')
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = folder / 'motion-v1.key'
+    if not path.exists():
+        # The first concurrent creator wins. A reader seeing a partial key skips this hit.
+        try:
+            with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), 'wb') as f:
+                f.write(os.urandom(32))
+        except FileExistsError:
+            pass
+    info = path.lstat()
+    if (not stat.S_ISREG(info.st_mode) or info.st_size != 32
+            or (os.name == 'posix' and (info.st_mode & 0o077 or info.st_uid != os.getuid()))):
+        raise OSError('本机缓存密钥不可用')
+    key = path.read_bytes()
+    if len(key) != 32:
+        raise OSError('本机缓存密钥不完整')
+    return key
+
+
+def _cache_entry(root, content):
+    folder = root.resolve()
+    key = _local_key(folder)
+    for part in ('工作', '.ntt-cache', 'motion-v1'):
+        folder /= part
+        if folder.is_symlink():
+            raise OSError('缓存路径不能是符号链接')
+        folder.mkdir(mode=0o700, exist_ok=True)
+    # File contents, never paths or mtimes. All check thresholds and PNG parameters
+    # are part of the source fingerprint. Page metadata and stills stay uncached.
+    versions = ('gif-v1', PIL.__version__, sys.version_info[:3], zlib.ZLIB_RUNTIME_VERSION,
+                getattr(Image.core, 'zlib_version', ''))
+    tag = hashlib.sha256(json.dumps(versions).encode())
+    for name in ('check_media.py', 'prepare.py', 'quality.py', 'motion_review.py'):
+        tag.update(hashlib.sha256(Path(__file__).with_name(name).read_bytes()).digest())
+    tag.update(content)
+    return folder / (tag.hexdigest() + '.cache'), hmac.new(key, tag.digest(), 'sha256')
+
+
+_MAX_ENTRY = 32 * 1024 * 1024
+
+
+def _write_entry(path, auth, payload):
+    raw = json.dumps(payload, separators=(',', ':')).encode()
+    if len(raw) + 32 > _MAX_ENTRY:
+        return
+    auth.update(raw)
+    fd, name = tempfile.mkstemp(dir=path.parent)
+    try:
+        with os.fdopen(fd, 'wb') as out:
+            out.write(auth.digest())
+            out.write(raw)
+        os.replace(name, path)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
+def inspect_cached(path, mode, root, *, motion=None):
+    """Same result as inspect. Cache only successful per-GIF checks, never a set or approval."""
+    if mode != 'gif' or root is None:
+        return inspect(path, mode)
+    if path.is_symlink() or not path.is_file():
+        raise ValueError('动图须为普通文件')
+    k = number(path.stem)
+    if Image.registered_extensions().get(path.suffix.lower()) != 'GIF':
+        raise ValueError('应为 GIF 且扩展名须匹配')
+    raw = path.read_bytes()
+    content = hashlib.sha256(raw).digest()
+    entry = hit = None
+    try:
+        entry, auth = _cache_entry(root, content)
+        info = entry.lstat()
+        if stat.S_ISREG(info.st_mode) and 32 < info.st_size <= _MAX_ENTRY:
+            with entry.open('rb') as f:
+                record = f.read(info.st_size + 1)
+            body = record[32:]
+            check = auth.copy()
+            check.update(body)
+            if hmac.compare_digest(check.digest(), record[:32]):
+                desc, warnings, digest, item = json.loads(body)
+                hit = (k, desc, warnings, bytes.fromhex(digest))
+    except (OSError, ValueError, TypeError, RuntimeError):
+        pass  # Missing, malformed or read-only cache: inspect the original GIF.
+    if hit is None:
+        if entry is None and motion is None:
+            return inspect(path, mode, snapshot=raw)
+        item = {}
+        hit = inspect(path, mode, snapshot=raw, motion=item)
+        if entry is not None and not entry.is_symlink():
+            try:
+                _write_entry(entry, auth, [hit[1], hit[2], hit[3].hex(), item])
+            except OSError:
+                pass
+    if motion is not None:
+        motion[k] = (content, item)
+    return hit
 
 
 def main():

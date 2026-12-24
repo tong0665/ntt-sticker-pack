@@ -80,14 +80,15 @@ def build(root,mode,work):
             dest=stage/'成品'/f.name
             if not dest.exists():
                 shutil.copyfile(f,dest)
-        files,report,phrases,archive=inspect_set(root,data,idx,stage)
+        motion={}
+        files,report,phrases,archive=inspect_set(root,data,idx,stage,motion=motion)
         if idx==0:
             prior=prior_lines(root.parent,root)
             report+=['','文案比对 · 历史 '+str(len(prior))+' 条']+check_lines(phrases,prior)
             report+=['','图片文字比对']+proof(list(files.values()),phrases)
         if idx==1:
             from motion_review import PAGE, make_page
-            (stage/PAGE).write_text(make_page(data,files,source_files(root,data,0)),encoding='utf-8')
+            (stage/PAGE).write_text(make_page(data,files,source_files(root,data,0),motion=motion),encoding='utf-8')
             report+=['','逐帧对照.html · 帧号从 00 起。请复核所有帧的轮廓、五官、接触点和首尾衔接，深浅底各播放至少两轮。跳变提示无法判定形体与重线。']
         copy_page=''
         if idx==2:
@@ -142,7 +143,7 @@ def source_files(root,data,idx):
         raise ValueError('版本路径不在当前项目内')
     mode=STAGES[idx]
     if (folder/'成品').is_dir():
-        return manifest(folder/'成品',mode,data['count'])[0]
+        return manifest(folder/'成品',mode,data['count'],root=root)[0]
     # 兼容 v1 的「上传配图」「单图」「GIF」「单枚GIF」等命名，不把预览或关键帧复制进来。
     candidates=[]
     for sub in folder.iterdir():
@@ -151,7 +152,7 @@ def source_files(root,data,idx):
         if idx==1 and not any(f.suffix.lower()=='.gif' for f in sub.iterdir()):
             continue
         try:
-            candidates.append(manifest(sub,mode,data['count'])[0])
+            candidates.append(manifest(sub,mode,data['count'],root=root)[0])
         except (ValueError,OSError):
             continue
     if len(candidates)!=1:

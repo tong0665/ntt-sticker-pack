@@ -2,11 +2,11 @@
 """用最终 GIF 生成离线逐帧页或编号检查图。所有帧号从 0 开始。"""
 import argparse
 import base64
-from io import BytesIO
+import hashlib
 import json
 from pathlib import Path
 
-from check_media import motion_flags, number
+from check_media import frame_url, motion_flags, number
 from PIL import Image, ImageDraw, ImageSequence
 from history import caption
 
@@ -30,21 +30,25 @@ def png_url(raw):
     return 'data:image/png;base64,' + base64.b64encode(raw).decode('ascii')
 
 
-def make_page(data, files, stills):
+def make_page(data, files, stills, *, motion=None):
     """Match approved static artwork by number, never by a filename's sort order."""
     if files.keys() != stills.keys():
         raise ValueError('逐帧对照需要按编号一一匹配的静态稿与动图')
     row = data['steps'][1]
     items = []
     for k, path in sorted(files.items()):
-        frames, times, thumbs = [], [], []
-        for rgba, ms in decoded(path):
-            out = BytesIO()
-            rgba.save(out, format='PNG', compress_level=2)
-            frames.append(png_url(out.getvalue()))
-            times.append(ms)
-            thumbs.append(rgba.convert('RGBa').resize((48, 48)))
-        _, flags, _ = motion_flags(thumbs)
+        if motion is not None and k in motion:
+            content, item = motion[k]
+            if hashlib.sha256(path.read_bytes()).digest() != content:
+                raise ValueError(f'{path.name} 在检查后发生了变化，请重新打包')
+            frames, times, flags = item['frames'], item['ms'], item['flags']
+        else:
+            frames, times, thumbs = [], [], []
+            for rgba, ms in decoded(path):
+                frames.append(frame_url(rgba))
+                times.append(ms)
+                thumbs.append(rgba.convert('RGBa').resize((48, 48)))
+            _, flags, _ = motion_flags(thumbs)
         items.append(dict(id=k, name=caption(path.name) or '无字',
                           still=png_url(stills[k].read_bytes()), frames=frames, ms=times, flags=flags))
     payload = dict(title=data['title'], version=row['version'], only=row.get('only') or [], items=items)

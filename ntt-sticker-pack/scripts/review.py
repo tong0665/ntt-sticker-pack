@@ -132,6 +132,9 @@ def record_version(root, data, i, folder):
         if event["action"] in ("submit", "finalize"):
             past = Path(event["folder"])
             require(rel != past and past not in rel.parents and rel not in past.parents, "请使用独立的新版本目录，保留旧稿。")
+    if i == 1:
+        from motion_batch import check_submission
+        check_submission(root, data, folder)
     validate_submit(root, data, i, folder)
     row.update(dir=rel.as_posix(), sha256=mark)
     if i == 2:

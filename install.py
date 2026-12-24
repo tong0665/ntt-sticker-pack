@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install NTT sticker pack offline, with backup on upgrades from v1.0 through v2.2.0."""
+"""Install NTT sticker pack offline, with backup on upgrades from v1.0 through v2.3.0."""
 from pathlib import Path, PurePosixPath
 import argparse
 import hashlib
@@ -11,8 +11,8 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 NAME = "ntt-sticker-pack"
-VERSION = "2.3.0"
-UPGRADES = "v1.0、v1.1、v2.0.0、v2.0.1、v2.1.0 或 v2.2.0（两种图解）"
+VERSION = "2.4.0"
+UPGRADES = "v1.0、v1.1、v2.0.0、v2.0.1、v2.1.0、v2.2.0（两种图解）或 v2.3.0"
 SOURCE = HERE / NAME
 GUIDE = "assets/quick-start.png"
 V1_SKILL = "9fe8af429c1bacf720bfb79189d509aa2844884738c347a70862ce130d26b8cb"
@@ -25,6 +25,7 @@ LEGACY = {
     "v2.0.1": "b3951f2d5df6e4fbf0cca8024727f4aefe18a6003fbf0e057ba93220191e12d7",
     "v2.1.0": "32202829e5dc8b4fb9ecb28d33ceba60420b3d6eafc5f1b239e0b095dc7a3213",
     "v2.2.0": "f9d6329f55823774efe0cd1aebc99d0f5f7dd0845d18e816bf31e1a93333021b",
+    "v2.3.0": "f37bfbd3ba0c0974782365eda6af426bbcda6fc88e9b9e9b94d273b30d17019c",
 }
 
 
@@ -113,7 +114,8 @@ def main():
         "SKILL.md", GUIDE, "assets/nuotuantuan-original.png", "agents/openai.yaml",
         "scripts/deliver.py", "scripts/review.py", "assets/chat-examples.png",
         "scripts/album.py", "references/album.md", "scripts/motion_review.py",
-        "assets/motion-review.html",
+        "assets/motion-review.html", "scripts/motion_engine.py", "scripts/motion_batch.py",
+        "references/engine.md", "references/batch.md", "scripts/encode_gif.py", "scripts/check_media.py",
     }
     if not required <= manifest.keys():
         raise ValueError("安装清单缺少必需文件。")

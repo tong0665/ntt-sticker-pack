@@ -1,25 +1,25 @@
-# 糯团团表情包 · NTT sticker pack 2.3.0
+# 糯团团表情包 · NTT sticker pack 2.4.0
 
 给 Codex 一个主题，沿用糯团团原始形象制作表情包。**只需确认两次，先看整套静态 PNG，再看整套循环 GIF。** 动图通过后，Codex 会制作 5 张上传配图和上架文案。质检通过就直接交付 **定稿表情** 文件夹和 **上架文案.txt**。
 
-**[下载 v2.3.0 安装包](https://github.com/tong0665/ntt-sticker-pack/raw/refs/heads/main/downloads/NTT-sticker-pack-v2.3.0.zip)**　·　[安装到 Codex](#安装到-codex)　·　[开始制作](#开始制作)　·　[安装与使用说明](./安装与使用.txt)
+**[下载 v2.4.0 安装包](https://github.com/tong0665/ntt-sticker-pack/raw/refs/heads/main/downloads/NTT-sticker-pack-v2.4.0.zip)**　·　[安装到 Codex](#安装到-codex)　·　[开始制作](#开始制作)　·　[安装与使用说明](./安装与使用.txt)
 
-[![糯团团 2.3.0 使用指南 · 两次审核、逐帧检查与定稿交付](./ntt-sticker-pack/assets/quick-start.png)](./00-糯团团使用指南.png)
+[![糯团团 2.4.0 使用指南 · 两次审核、逐帧检查与定稿交付](./ntt-sticker-pack/assets/quick-start.png)](./00-糯团团使用指南.png)
 
 ## 安装到 Codex
 
-在要安装或更新的那台电脑上，打开 Codex，把这段话直接发给它。首次安装和从原版 v1.0、v1.1、v2.0.0、v2.0.1、v2.1.0、v2.2.0 升级都可以用。
+在要安装或更新的那台电脑上，打开 Codex，把这段话直接发给它。首次安装和从原版 v1.0、v1.1、v2.0.0、v2.0.1、v2.1.0、v2.2.0、v2.3.0 升级都可以用。
 
 ```text
 请从 https://github.com/tong0665/ntt-sticker-pack 下载 README 顶部的最新安装包，解压到临时目录，运行解压目录的 install.py --upgrade，安装或更新 $ntt-sticker-pack。保留旧版备份和本地自定义内容，不动现有表情项目。按 files.json 核验已安装文件，检查 Python、Pillow 和 FFmpeg，并告诉我实际安装的版本和路径。
 ```
 
-完成后重启 Codex，打开新对话，继续使用 `$ntt-sticker-pack`。当前版本为 **2.3.0**。每台电脑各自安装一次，GitHub 上的更新不会自动改动本机文件。
+完成后重启 Codex，打开新对话，继续使用 `$ntt-sticker-pack`。当前版本为 **2.4.0**。每台电脑各自安装一次，GitHub 上的更新不会自动改动本机文件。
 
 <details>
 <summary>手动安装、备份与依赖</summary>
 
-[下载安装包](https://github.com/tong0665/ntt-sticker-pack/raw/refs/heads/main/downloads/NTT-sticker-pack-v2.3.0.zip) 并解压。打开包含 `install.py`、`files.json`、`files-v1.1.json`、`files-v2.0.json`、`files-v2.0.1.json`、`files-v2.1.0.json`、`files-v2.2.0.json` 和 `ntt-sticker-pack/` 的仓库根目录，按系统运行一条命令。
+[下载安装包](https://github.com/tong0665/ntt-sticker-pack/raw/refs/heads/main/downloads/NTT-sticker-pack-v2.4.0.zip) 并解压。打开包含 `install.py`、`files.json`、`files-v1.1.json`、`files-v2.0.json`、`files-v2.0.1.json`、`files-v2.1.0.json`、`files-v2.2.0.json`、`files-v2.3.0.json` 和 `ntt-sticker-pack/` 的仓库根目录，按系统运行一条命令。
 
 | 系统 | 首次安装或更新 |
 | --- | --- |
@@ -49,6 +49,14 @@ $ntt-sticker-pack 做一套糯团团的周末露营表情包
 每步都有可离线打开的网页预览和单图 ZIP。配图另附聊天图对照页，方便在深浅底和小尺寸下看辨识度。最终由你自行上传。
 
 交付后也能局部返修。可以说「第二页第 5 格改成‘明天再说’，其他不动」或「只改第 5 张聊天图」。改动静态或动图时，受影响的静态或动图会整套重新送审。只改配图或文案时，校验后直接更新定稿，旧版留档。
+
+## 动图怎样提速
+
+先挑整套里最难的一枚，看清爪子、道具和身体在动作中如何交接，再分组制作其余表情。普通 18 枚系列的优化目标是 20–30 分钟。实际耗时随原画、复杂动作和返修而变，时间到了仍会完成每枚检查。
+
+- **常用动作**可以复用挥手、点头、喝水、跑步、趴下、举物等运动轨迹。每枚根据画面调整关节位置、力度和节奏，台词始终固定。
+- **新动效可以直接提**，例如「杯子一歪，奶泡溢出来，团团赶紧伸爪接住」。可以自定每一段轨迹，画出奶泡冒出、越过杯沿和回落的不同姿势。复杂转面也可逐帧绘制。[查看分层示例和自定义动作](./ntt-sticker-pack/references/engine.md)。
+- **进度分开记录**，可区分正在绘制、已渲染、已逐帧目检和待返修的编号。打包与提交可复用未变的自动检查结果。修改后重新生成并检查受影响的整段循环。[查看批次命令与耗时记录](./ntt-sticker-pack/references/batch.md)。
 
 ## 关键帧与逐帧对照
 

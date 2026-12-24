@@ -71,6 +71,40 @@ def cells(im, count):
         yield tile
 
 
+def _outside(mask):
+    """由 0/255 二值图求与外部四连通的透明区。每次填一段连续空白。"""
+    padded = ImageOps.expand(mask, 1)
+    width = padded.width
+    pixels = bytearray(padded.tobytes())
+    stack = [0]
+    while stack:
+        seed = stack.pop()
+        if pixels[seed]:
+            continue
+        row = seed // width * width
+        left = max(row, pixels.rfind(255, row, seed) + 1)
+        right = pixels.find(255, seed, row + width)
+        if right < 0:
+            right = row + width
+        pixels[left:right] = b'\x80' * (right - left)
+        # 只检查正上方和正下方相交的区间。斜向接触不能穿透封闭轮廓。
+        for step in (-width, width):
+            start, end = left + step, right + step
+            if start < 0 or end > len(pixels):
+                continue
+            while start < end:
+                hit = pixels.find(0, start, end)
+                if hit < 0:
+                    break
+                stack.append(hit)
+                wall = pixels.find(255, hit, end)
+                if wall < 0:
+                    break
+                start = wall + 1
+    filled = Image.frombytes('L', padded.size, bytes(pixels))
+    return filled.crop((1, 1, mask.width+1, mask.height+1)).point(lambda p: 255 if p == 128 else 0)
+
+
 def outline(im, radius):
     if radius == 0:
         return im
@@ -84,9 +118,7 @@ def outline(im, radius):
             if dx*dx+dy*dy <= r*r:
                 thick = ImageChops.lighter(thick,pad.crop((r+dx,r+dy,r+dx+im.width,r+dy+im.height)))
     # 封闭字腔留空
-    outside = ImageOps.expand(a,1)
-    ImageDraw.floodfill(outside,(0,0),128)
-    outside = outside.crop((1,1,im.width+1,im.height+1)).point(lambda x: 255 if x == 128 else 0)
+    outside = _outside(a)
     white = Image.new('RGBA',im.size,'white')
     white.putalpha(ImageChops.darker(thick,outside))
     return Image.alpha_composite(white,im)

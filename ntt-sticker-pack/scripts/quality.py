@@ -6,7 +6,7 @@ import sys
 import tempfile
 import zipfile
 from pathlib import Path
-from check_media import inspect, number, PROMO
+from check_media import inspect_cached, number, PROMO
 from history import icons, read_icon, conflict, lines, clean
 from review import versions
 
@@ -53,7 +53,7 @@ def key_for(path, mode):
         return list(PROMO).index(im.size)+1
 
 
-def manifest(directory,mode,count):
+def manifest(directory,mode,count,*,root=None,motion=None):
     if not directory.is_dir() or directory.is_symlink():
         raise ValueError('请把单枚成品放到版本目录下的「成品」子目录，再用 deliver.py 打包。')
     result,seen,report={},{},[]
@@ -62,7 +62,7 @@ def manifest(directory,mode,count):
             continue
         if not f.is_file() or f.is_symlink() or f.name.startswith('.') or '\\' in f.name:
             raise ValueError(f'成品目录含额外项目 {f.name}')
-        name,info,warnings,digest=inspect(f,mode)
+        name,info,warnings,digest=inspect_cached(f,mode,root,motion=motion)
         k=list(PROMO.values()).index(name)+1 if mode=='promo' else name
         if k in result:
             raise ValueError(f'重复编号或规格 {name}')
@@ -144,11 +144,11 @@ def verify_lock(root,data,mode,only,files,phrases=None):
                     raise ValueError(f'第 {k} 项台词不在返修范围')
 
 
-def inspect_set(root,data,idx,folder):
+def inspect_set(root,data,idx,folder,*,motion=None):
     mode=('static','gif','promo')[idx]
     row=data['steps'][idx]
     count=row.get('count',data['count'])
-    files,report=manifest(folder/'成品',mode,count)
+    files,report=manifest(folder/'成品',mode,count,root=root,motion=motion)
     only=row.get('only')
     phrases=None
     archive=None
@@ -187,7 +187,8 @@ def verify_zip(path,files):
 
 
 def validate_submit(root,data,idx,folder):
-    files,_,_,archive=inspect_set(root,data,idx,folder)
+    motion={}
+    files,_,_,archive=inspect_set(root,data,idx,folder,motion=motion)
     verify_zip(folder/'上传.zip',files)
     needed=['预览.html','质检.txt']
     if idx==2:
@@ -204,7 +205,7 @@ def validate_submit(root,data,idx,folder):
     if idx==1:
         from motion_review import PAGE, make_page
         page=folder/PAGE
-        if not page.is_file() or page.read_text(encoding='utf-8')!=make_page(data,files,source_files(root,data,0)):
+        if not page.is_file() or page.read_text(encoding='utf-8')!=make_page(data,files,source_files(root,data,0),motion=motion):
             raise ValueError('逐帧对照页缺失或与静态稿、GIF 不一致，请从工作稿重新打包。')
     if idx==2:
         import album
