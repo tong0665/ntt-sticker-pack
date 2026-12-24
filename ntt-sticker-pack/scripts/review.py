@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Project-local review log. Only record a user's actual decision after showing the files."""
+"""Review static artwork and GIFs. Record automatic delivery separately from user decisions."""
 import argparse
 import hashlib
 import json
@@ -41,13 +41,23 @@ def digest(root, name):
 
 
 def current(data):
-    return next((i for i, row in enumerate(data["steps"]) if row["state"] != "approved"), 3)
+    for i, row in enumerate(data["steps"]):
+        # Older projects may have an actual user approval for the promo stage.
+        if row["state"] != "approved" and not (i == 2 and row["state"] == "finalized"):
+            return i
+    return 3
+
+
+def versions(data, stage):
+    """Most recent first, including versions from before automatic delivery."""
+    return (e for e in reversed(data["history"])
+            if e.get("stage") == stage and e["action"] in ("submit", "finalize"))
 
 
 def verify(root, data, end=3):
     for i, row in enumerate(data["steps"][:end]):
         if row["state"] != "draft":
-            msg = f'{LABELS[i]} v{row["version"]} 的送审文件有变动，请核对或用 revise {STAGES[i]} 重新送审。'
+            msg = f'{LABELS[i]} v{row["version"]} 的文件有变动，请核对或用 revise {STAGES[i]} 返修。'
             try:
                 actual = digest(root, row["dir"])
             except (OSError, ValueError) as e:
@@ -57,18 +67,23 @@ def verify(root, data, end=3):
 
 def display(data):
     print(f'{data["title"]} · {data["count"]} 枚')
-    for label, row in zip(LABELS, data["steps"]):
-        tag = {"draft": "未送审", "pending": "待用户审核", "approved": "用户已通过"}[row["state"]]
-        if row.get('album'):
+    for idx, (label, row) in enumerate(zip(LABELS, data["steps"])):
+        tags = {"draft": "未送审", "pending": "待用户审核", "approved": "用户已通过"}
+        if idx == 2:
+            tags.update(draft="待打包", pending="旧版待导出", finalized="已自动定稿")
+        tag = tags[row["state"]]
+        if idx == 2 and (row.get('album') or row['state'] == 'draft'):
             label += '与上架文案'
         print(f'{label} v{row["version"]}  {tag}  {row.get("dir","")}')
     i = current(data)
     if i == 3:
-        print("三步均已确认，已完结。")
+        print("静态和动图已确认，配图制作完成。可用 export 核对或恢复定稿。")
+    elif i == 2 and data["steps"][i]["state"] == "pending":
+        print("旧版配图和文案可用 export 直接定稿。缺少文案时，用 revise promo --copy-only 补齐后打包。")
     elif data["steps"][i]["state"] == "pending":
         print(f"停止制作，等待用户审核 {LABELS[i]}。")
     else:
-        print(f"当前只可制作 {LABELS[i]}。")
+        print("请制作配图和上架文案，打包校验后自动定稿。" if i == 2 else f"当前只可制作 {LABELS[i]}。")
         if data["steps"][i].get("only")==[]:
             print("只改上架文案，五张配图保持原样")
         if data["steps"][i].get("only"):
@@ -76,9 +91,9 @@ def display(data):
         history = [e for e in reversed(data["history"]) if e.get("stage") == STAGES[i]]
         if history and history[0]["action"] == "revise":
             print("本次返修要求", history[0]["note"])
-        previous = next((e["folder"] for e in history if e["action"] == "submit"), None)
+        previous = next((e["folder"] for e in versions(data, STAGES[i])), None)
         if previous:
-            print("上次送审目录", previous)
+            print("上一版目录", previous)
 
 
 def parser():
@@ -89,10 +104,10 @@ def parser():
     init.add_argument("title")
     init.add_argument("--count", type=int, default=18)
     cmd.add_parser("status")
-    cmd.add_parser("export", help="仅重建已全部通过的定稿表情")
+    cmd.add_parser("export", help="重建定稿，或直接交付已打包并送审的旧版配图和文案")
     for k in ("submit", "approve", "revise"):
         q = cmd.add_parser(k)
-        q.add_argument("stage", choices=STAGES)
+        q.add_argument("stage", choices=STAGES if k == "revise" else STAGES[:2])
         if k == "submit":
             q.add_argument("folder", help="相对项目根目录的本次版本目录")
         elif k == "approve":
@@ -104,6 +119,33 @@ def parser():
             revision.add_argument("--only", type=int, nargs="+", help="只允许改变的整套序号，配图用 1 至 5")
             q.add_argument("--note", required=True, help="返修说明")
     return p
+
+
+def record_version(root, data, i, folder):
+    """Register a checked package in memory. The caller commits the log after a successful write."""
+    from quality import validate_submit
+    row = data["steps"][i]
+    require(i == current(data) and row["state"] == "draft", "只能打包当前草稿。变更请走 revise。")
+    mark = digest(root, folder)
+    rel = folder.relative_to(root)
+    for event in data["history"]:
+        if event["action"] in ("submit", "finalize"):
+            past = Path(event["folder"])
+            require(rel != past and past not in rel.parents and rel not in past.parents, "请使用独立的新版本目录，保留旧稿。")
+    validate_submit(root, data, i, folder)
+    row.update(dir=rel.as_posix(), sha256=mark)
+    if i == 2:
+        row.update(state="finalized", album=True)
+    else:
+        row.update(state="pending")
+    record_package_event(data, i)
+
+
+def record_package_event(data, i):
+    row = data["steps"][i]
+    data["history"].append(dict(time=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                action="finalize" if i == 2 else "submit", stage=STAGES[i],
+                                version=row["version"], folder=row["dir"], sha256=row["sha256"]))
 
 
 def run(a):
@@ -121,9 +163,9 @@ def run(a):
             display(data)
             return
         if a.cmd == 'export':
-            from deliver import export_final
+            from deliver import export_final, print_delivery
             export_final(root,data)
-            save(state,data)
+            print_delivery(root,data)
             return
         i = STAGES.index(a.stage)
         row = data["steps"][i]
@@ -145,19 +187,10 @@ def run(a):
             if a.only is not None:
                 data["steps"][i]["only"]=sorted(set(a.only))
         elif a.cmd == "submit":
-            require(row["state"] == "draft", "该阶段已送审或确认。变更请走 revise。")
-            folder = (root / a.folder).resolve()
-            mark = digest(root, a.folder)
-            from quality import validate_submit
-            validate_submit(root,data,i,folder)
-            if i==2:
-                row['album']=True
-            rel = folder.relative_to(root)
-            for event in data["history"]:
-                if event["action"] == "submit":
-                    past = Path(event["folder"])
-                    require(rel != past and past not in rel.parents and rel not in past.parents, "请使用独立的新版本目录，保留旧稿。")
-            row.update(state="pending", dir=rel.as_posix(), sha256=mark)
+            record_version(root, data, i, (root / a.folder).resolve())
+            save(state, data)
+            display(data)
+            return
         elif a.cmd == "approve":
             require(row["state"] == "pending" and row["version"] == a.version, "只能确认当前待审版，请先查 status。")
             require(a.reply.strip(), "须有用户本次明确确认的原话。")
@@ -165,16 +198,11 @@ def run(a):
     event = dict(time=datetime.now(timezone.utc).isoformat(timespec="seconds"), action=a.cmd)
     if a.cmd != "init":
         event.update(stage=a.stage, version=row["version"])
-        if a.cmd == "submit":
-            event.update(folder=row["dir"], sha256=row["sha256"])
         if a.cmd == "approve":
             event.update(reply=a.reply.strip())
         if a.cmd == "revise":
             event.update(note=a.note.strip(), only=a.only)
     data["history"].append(event)
-    if a.cmd == "approve" and a.stage == "promo":
-        from deliver import export_final
-        export_final(root,data)
     save(state,data)
     display(data)
 

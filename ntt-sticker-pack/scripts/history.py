@@ -12,6 +12,7 @@ import zipfile
 from difflib import SequenceMatcher
 from pathlib import Path
 from PIL import Image, ImageChops, ImageFilter, ImageStat
+from review import STAGES, versions
 
 
 def clean(line):
@@ -38,9 +39,7 @@ def projects(root, exclude, stage):
         try:
             data = json.loads(log.read_text(encoding='utf-8'))
             step = data['steps'][stage]
-            rel = step.get('dir') or next((e['folder'] for e in reversed(data['history'])
-                                           if e.get('stage') == ('static','gif','promo')[stage]
-                                           and e.get('action') == 'submit'), None)
+            rel = step.get('dir') or next((e['folder'] for e in versions(data, STAGES[stage])), None)
             if not rel:
                 continue
             folder = (p / rel).resolve()

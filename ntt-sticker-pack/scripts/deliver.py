@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""仅整理现阶段工作稿，生成自包含网页和上传 ZIP。不会记录审核通过。"""
+"""打包静态和动图供审核。配图与上架文案校验成功后直接交付。"""
 import argparse
 import hashlib
 import album
@@ -12,7 +12,7 @@ import zipfile
 from pathlib import Path
 from history import check_lines, prior_lines, comparison, read_icon
 from quality import inspect_set, proof, verify_zip, locked_files, manifest, previous
-from review import STATE, LABELS, STAGES, verify, current, digest
+from review import STATE, LABELS, STAGES, verify, current, digest, record_version, record_package_event, save
 
 DIRS=('01-静态','02-动图','03-配图')
 
@@ -54,7 +54,7 @@ def build(root,mode,work):
     idx=STAGES.index(mode)
     row=data['steps'][idx]
     if idx!=current(data) or row['state']!='draft':
-        raise ValueError('只能整理本阶段未送审的工作稿')
+        raise ValueError('只能整理当前阶段的工作稿。已定稿的内容请先用 revise 返修。')
     verify(root,data)
     target=root/DIRS[idx]/('v'+str(row['version']))
     if (target.exists() or target.is_symlink() or target.parent.is_symlink()
@@ -119,7 +119,19 @@ def build(root,mode,work):
         if target.exists():
             raise ValueError('输出目录已存在')
         stage.rename(target)
-    print('已整理，尚未送审。请看质检、预览及实图后再 submit。',target)
+        if idx == 2:
+            try:
+                record_version(root, data, idx, target)
+                export_final(root, data)
+            except Exception:
+                # Only undo our own new package. Keep the work folder available for retry.
+                target.rename(stage)
+                raise
+    if idx == 2:
+        print_delivery(root, data)
+        print('配图与文案已自动定稿。预览和质检保存在',target)
+    else:
+        print('已整理，尚未送审。请看质检、预览及实图后再 submit。',target)
     print('\n'.join(s for s in report if any(w in s for w in ('复核','相同','相近','待看图','疑似','不可用'))))
 
 
@@ -148,8 +160,19 @@ def source_files(root,data,idx):
 
 
 def export_final(root,data):
+    row=data['steps'][2]
+    if current(data)==2 and row['state']=='pending':
+        # A legacy submitted package already passed full validation. Its sealed comparison
+        # page can refer to a historical icon library different from today's workspace.
+        verify(root,data)
+        version=root/row['dir']
+        if not (version/album.INPUT).is_file():
+            raise ValueError('旧版缺少文案，请用 revise promo --copy-only 补齐后打包。')
+        verify_zip(version/'上传.zip',source_files(root,data,2))
+        row.update(state='finalized',album=True)
+        record_package_event(data,2)
     if current(data)!=3:
-        raise ValueError('须等当前三阶段全部通过。')
+        raise ValueError('请先确认静态和动图，并完成配图与上架文案打包。')
     verify(root,data)
     dest=root/'定稿表情'
     if dest.is_symlink():
@@ -174,8 +197,12 @@ def export_final(root,data):
         mark=digest(root,new.relative_to(root))
         copy_file=album.final_copy(root,data,Path(temp),gifs)
         delivery=dict(sha256=mark)
+        text_dest=root/album.OUTPUT
+        old_text=Path(temp)/'原文案.txt'
         if copy_file:
             delivery['copy_sha256']=hashlib.sha256(copy_file.read_bytes()).hexdigest()
+            if text_dest.exists():
+                shutil.copyfile(text_dest,old_text)
         same=False
         backup=None
         if dest.exists():
@@ -194,22 +221,33 @@ def export_final(root,data):
                 backup=Path(tempfile.mkdtemp(dir=archive,prefix=existing[:12]+'-'))/'定稿表情'
                 dest.rename(backup)
         replaced=False
+        text_replaced=False
         try:
             if not same:
                 new.rename(dest)
                 replaced=True
             if copy_file:
-                copy_file.replace(root/album.OUTPUT)
-        except OSError:
+                copy_file.replace(text_dest)
+                text_replaced=True
+            data['delivery']=delivery
+            save(root/STATE,data)
+        except Exception:
+            if text_replaced:
+                if old_text.exists():
+                    old_text.replace(text_dest)
+                else:
+                    text_dest.unlink()
             if replaced:
                 dest.rename(new)
             if backup:
                 backup.rename(dest)
             raise
-        data['delivery']=delivery
-        if copy_file:
-            print('已核对上架文案',root/album.OUTPUT)
-    print(f"已核对定稿 · GIF {data['count']} 张 · 配图 5 张",dest)
+
+
+def print_delivery(root, data):
+    if 'copy_sha256' in data['delivery']:
+        print('已核对上架文案',root/album.OUTPUT)
+    print(f"已核对定稿 · GIF {data['count']} 张 · 配图 5 张",root/'定稿表情')
 
 
 if __name__=='__main__':

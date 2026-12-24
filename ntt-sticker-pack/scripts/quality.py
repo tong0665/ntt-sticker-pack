@@ -8,6 +8,7 @@ import zipfile
 from pathlib import Path
 from check_media import inspect, number, PROMO
 from history import icons, read_icon, conflict, lines, clean
+from review import versions
 
 
 def ocr(files):
@@ -77,8 +78,7 @@ def manifest(directory,mode,count):
 
 
 def previous(root,data,mode):
-    steps=[e for e in data['history'] if e.get('stage')==mode]
-    last=next((e for e in reversed(steps) if e['action']=='submit'),None)
+    last=next(versions(data,mode),None)
     if not last:
         return None
     folder=(root/last['folder']).resolve()
@@ -94,7 +94,7 @@ def locked_files(root,data,mode,only):
     if not old or not old.is_dir():
         raise ValueError('没有可用的旧版本，请核对返修范围')
     from review import digest
-    last=next(e for e in reversed(data['history']) if e.get('stage')==mode and e['action']=='submit')
+    last=next(versions(data,mode))
     if digest(root,last['folder'])!=last['sha256']:
         raise ValueError('锁定的旧版在返修期间发生了变化，请恢复旧版。')
     candidates=[]

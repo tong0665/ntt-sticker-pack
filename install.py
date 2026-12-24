@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install NTT sticker pack offline. Upgrade v1.0, v1.1, v2.0.0, v2.0.1 or v2.1.0 to v2.2.0 with a backup."""
+"""Install NTT sticker pack offline, with backup on upgrades from v1.0 through v2.2.0."""
 from pathlib import Path, PurePosixPath
 import argparse
 import hashlib
@@ -11,10 +11,21 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 NAME = "ntt-sticker-pack"
+VERSION = "2.3.0"
+UPGRADES = "v1.0、v1.1、v2.0.0、v2.0.1、v2.1.0 或 v2.2.0（两种图解）"
 SOURCE = HERE / NAME
 GUIDE = "assets/quick-start.png"
 V1_SKILL = "9fe8af429c1bacf720bfb79189d509aa2844884738c347a70862ce130d26b8cb"
 V1_MANIFEST = "4ca403f36d95d33f5e382205f903dd6c1aa48209a3d6a2ecaa56d7f667c9af78"
+EARLY_GUIDE = "4bab42555741d39cb8b88d95515c472bf0ab1deb1e7ae125203e52c3c518f7c6"
+EARLY_MANIFEST = "60ffa19950ef8bc5ad050e8c913c0bae310b76ef3cf75b4191eb93cf2401e8db"
+LEGACY = {
+    "v1.1": "88820ae5ef5bb4d402ec1e3830476cd9df49c9e3d4413c16831778f6b4955c86",
+    "v2.0": "ab51efae2e5dc320a1a56f14eb733b3f94da179286273c2363a5744f66391b1e",
+    "v2.0.1": "b3951f2d5df6e4fbf0cca8024727f4aefe18a6003fbf0e057ba93220191e12d7",
+    "v2.1.0": "32202829e5dc8b4fb9ecb28d33ceba60420b3d6eafc5f1b239e0b095dc7a3213",
+    "v2.2.0": "f9d6329f55823774efe0cd1aebc99d0f5f7dd0845d18e816bf31e1a93333021b",
+}
 
 
 def verify(folder, manifest):
@@ -22,7 +33,7 @@ def verify(folder, manifest):
         raise ValueError(f"找不到完整的技能目录 {folder}")
     for rel, digest in manifest.items():
         parts = PurePosixPath(rel).parts
-        if not parts or any(p in (".", "..", "/") or "\\" in p or ":" in p for p in parts):
+        if not parts or PurePosixPath(rel).is_absolute() or any(p in (".", "..") or "\\" in p or ":" in p for p in parts):
             raise ValueError("文件清单路径无效。")
         path = folder
         for part in parts:
@@ -33,36 +44,35 @@ def verify(folder, manifest):
             raise ValueError(f"文件缺失或已变更，请核对 {path}")
 
 
-def upgrade(target, manifest):
-    if target.is_symlink() or (target / "SKILL.md").is_symlink():
-        raise ValueError("已保留包含符号链接的旧目录。")
-    skill_digest = hashlib.sha256((target / "SKILL.md").read_bytes()).hexdigest()
-    if skill_digest == "8628c2721518349bc32c740179a86c26dfb59f54c9532b5e9c23ed04a1f69365":
-        # The first 2.2.0 bundle differs only in the embedded quick-start image.
-        old = dict(manifest)
-        old[GUIDE] = "4bab42555741d39cb8b88d95515c472bf0ab1deb1e7ae125203e52c3c518f7c6"
-        want = "60ffa19950ef8bc5ad050e8c913c0bae310b76ef3cf75b4191eb93cf2401e8db"
-    elif skill_digest == "3eeddf1b3f24da305d22e3a50d68639493f2dc0b9dea421391d12fee922cccd0":
-        old = json.loads((HERE / "files-v2.1.0.json").read_text(encoding="utf-8"))
-        want = "32202829e5dc8b4fb9ecb28d33ceba60420b3d6eafc5f1b239e0b095dc7a3213"
-    elif skill_digest == "2109fac1f960c9cd87bdfdbd081db13a854ff0a7ff6a2b6af852a7d35af01c19":
-        old = json.loads((HERE / "files-v2.0.1.json").read_text(encoding="utf-8"))
-        want = "b3951f2d5df6e4fbf0cca8024727f4aefe18a6003fbf0e057ba93220191e12d7"
-    elif (target / "scripts" / "deliver.py").is_file():
-        old = json.loads((HERE / "files-v2.0.json").read_text(encoding="utf-8"))
-        want = "ab51efae2e5dc320a1a56f14eb733b3f94da179286273c2363a5744f66391b1e"
-    else:
-        old = json.loads((HERE / "files-v1.1.json").read_text(encoding="utf-8"))
-        want = "88820ae5ef5bb4d402ec1e3830476cd9df49c9e3d4413c16831778f6b4955c86"
-        if not (target / GUIDE).exists():
+def legacy_manifest(skill_digest, guide_digest):
+    for version, expected in reversed(LEGACY.items()):
+        old = json.loads((HERE / f"files-{version}.json").read_text(encoding="utf-8"))
+        if hashlib.sha256(json.dumps(old, sort_keys=True).encode()).hexdigest() != expected:
+            raise ValueError(f"{version} 旧版本清单不匹配。")
+        # Reconstruct only the two known variants, always from the pinned old bundle.
+        if version == "v1.1" and skill_digest == V1_SKILL:
             old.pop(GUIDE)
             old["SKILL.md"] = V1_SKILL
-            want = V1_MANIFEST
-    if hashlib.sha256(json.dumps(old, sort_keys=True).encode()).hexdigest() != want:
-        raise ValueError("旧版本清单不匹配")
-    verify(target,old)
-    if any(p.is_symlink() for p in target.rglob("*")):
+            expected = V1_MANIFEST
+        elif version == "v2.2.0" and guide_digest == EARLY_GUIDE:
+            old[GUIDE] = EARLY_GUIDE
+            expected = EARLY_MANIFEST
+        if old["SKILL.md"] != skill_digest:
+            continue
+        if hashlib.sha256(json.dumps(old, sort_keys=True).encode()).hexdigest() != expected:
+            raise ValueError("旧版本清单不匹配。")
+        return old
+    raise ValueError("旧版 SKILL.md 已修改或版本未知，已保留原目录。")
+
+
+def upgrade(target, manifest):
+    if target.is_symlink() or any(p.is_symlink() for p in target.rglob("*")):
         raise ValueError("已保留包含符号链接的旧目录。")
+    skill_digest = hashlib.sha256((target / "SKILL.md").read_bytes()).hexdigest()
+    guide = target / GUIDE
+    guide_digest = hashlib.sha256(guide.read_bytes()).hexdigest() if guide.is_file() else None
+    old = legacy_manifest(skill_digest, guide_digest)
+    verify(target, old)
     for name in manifest.keys() - old.keys():
         if (target / name).exists():
             raise ValueError("新文件路径已被占用，保留旧版。"+name)
@@ -79,9 +89,10 @@ def upgrade(target, manifest):
             shutil.copyfile(SOURCE / name, dest)
         verify(staged,manifest)
         verify(target,old)
-        backup = Path(tempfile.mkdtemp(dir=backups,prefix="ntt-before-v2.2.0-")) / NAME
+        backup = Path(tempfile.mkdtemp(dir=backups,prefix=f"ntt-before-v{VERSION}-")) / NAME
         target.rename(backup)
         try:
+            verify(backup, old)
             staged.rename(target)
             verify(target,manifest)
         except (OSError,ValueError):
@@ -89,13 +100,13 @@ def upgrade(target, manifest):
                 target.rename(staged)
             backup.rename(target)
             raise
-    print("已升级至 NTT sticker pack v2.2.0。",target)
+    print(f"已升级至 NTT sticker pack v{VERSION}。",target)
     print("旧版保留于",backup)
 
 
 def main():
     parser = argparse.ArgumentParser(allow_abbrev=False)
-    parser.add_argument("--upgrade", action="store_true", help="仅升级未修改的 v1.0、v1.1、v2.0.0、v2.0.1、v2.1.0 或带旧图解的 v2.2.0 版本")
+    parser.add_argument("--upgrade", action="store_true", help=f"仅升级未修改的 {UPGRADES}")
     args = parser.parse_args()
     manifest = json.loads((HERE / "files.json").read_text(encoding="utf-8"))
     required = {
@@ -115,7 +126,7 @@ def main():
         except ValueError as exc:
             if args.upgrade:
                 return upgrade(target, manifest)
-            raise ValueError(f"已保留现有技能 {target}。若要升级未修改的 v1.0、v1.1、v2.0.0、v2.0.1、v2.1.0 或带旧图解的 v2.2.0，请加 --upgrade。") from exc
+            raise ValueError(f"已保留现有技能 {target}。若要升级未修改的 {UPGRADES}，请加 --upgrade。") from exc
         print("相同版本已安装，无需重复复制。", target)
         return
     root.mkdir(parents=True, exist_ok=True)
@@ -129,7 +140,7 @@ def main():
         if target.exists() or target.is_symlink():
             raise ValueError("目标目录已存在，已停止安装。")
         out.rename(target)
-    print(f"已安装 NTT sticker pack v2.2.0 到 {target}")
+    print(f"已安装 NTT sticker pack v{VERSION} 到 {target}")
     print("重启 Codex 后，在新对话中输入 $ntt-sticker-pack 和主题。")
 
 
